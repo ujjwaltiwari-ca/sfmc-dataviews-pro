@@ -88,11 +88,11 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
     'Feature is unsupported by Salesforce but the view may still populate in some accounts.',
   ],
   _PushAddress: [
-    'MobilePush device registration records — DeviceID is the primary join key to _PushTag.',
+    'MobilePush device registration records — _DeviceID is the join key to _PushTag. Column names start with an underscore, so alias them before writing to a data extension.',
     'Not all accounts have MobilePush enabled; the view may return zero rows.',
   ],
   _PushTag: [
-    'Tag assignments for push devices — join to _PushAddress on DeviceID.',
+    'Tag assignments for push devices — join to _PushAddress on _DeviceID. Column names start with an underscore, so alias them before writing to a data extension.',
     'Tags are account-specific strings configured in MobilePush administration.',
   ],
   _FTAF: [

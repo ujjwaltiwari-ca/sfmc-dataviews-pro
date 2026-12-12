@@ -62,7 +62,9 @@ export const trackingDataViews: DataViewTable[] = [
       'ISP feedback loop spam complaint events. Six-month retention. Results in unsubscribe; pairs with _Unsubscribe for consent analysis.',
     category: 'Tracking',
     fields: [
-      ...engagementEventFields('EventDate', 'Timestamp when the complaint was recorded.'),
+      ...engagementEventFields('EventDate', 'Timestamp when the complaint was recorded.', {
+        triggeredSendFields: false,
+      }),
       field('IsUnique', 'Boolean', 'First complaint occurrence for the subscriber on this job.'),
     ],
   },
@@ -109,7 +111,9 @@ export const trackingDataViews: DataViewTable[] = [
     description: 'Survey question and answer events from email sends. Six-month retention.',
     category: 'Tracking',
     fields: [
-      ...engagementEventFields('EventDate', 'Timestamp when the survey response was recorded.'),
+      ...engagementEventFields('EventDate', 'Timestamp when the survey response was recorded.', {
+        triggeredSendFields: false,
+      }),
       field('SurveyID', 'Number', 'Survey ID.'),
       field('SurveyName', 'Text', 'Survey name.', { length: 100 }),
       field('IsUnique', 'Number', 'Whether the response is unique.'),

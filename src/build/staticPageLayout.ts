@@ -1,6 +1,10 @@
 import { BRAND_LAUNCH_CTA, BRAND_NAME } from '../constants/brand.js';
 import { staticGaSnippet } from '../constants/analytics.js';
-import { SCHEMA_DISCLAIMER, SCHEMA_LAST_REVIEWED } from '../constants/schemaMeta.js';
+import {
+  SCHEMA_DISCLAIMER,
+  SCHEMA_LAST_REVIEWED,
+  SCHEMA_VERIFICATION_NOTE,
+} from '../constants/schemaMeta.js';
 import { SELF_HOSTED_FONT_FACE_CSS } from './selfHostedFonts.js';
 import { escapeHtml, SITE_ORIGIN } from '../utils/seoStatic.js';
 
@@ -163,7 +167,7 @@ function serializeJsonLd(data: Record<string, unknown>): string {
 
 export function renderSchemaDisclaimer(): string {
   return `<footer class="disclaimer muted" role="contentinfo">
-    <p><strong>Schema accuracy:</strong> Reference last reviewed ${escapeHtml(SCHEMA_LAST_REVIEWED)}. ${escapeHtml(SCHEMA_DISCLAIMER)}</p>
+    <p><strong>Schema accuracy:</strong> Reference last reviewed ${escapeHtml(SCHEMA_LAST_REVIEWED)}. ${escapeHtml(SCHEMA_VERIFICATION_NOTE)} ${escapeHtml(SCHEMA_DISCLAIMER)}</p>
   </footer>`;
 }
 

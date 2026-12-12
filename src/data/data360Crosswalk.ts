@@ -338,9 +338,9 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     ],
     streams: ['SFMC Contact Point App'],
     fields: [
-      { mce: 'DeviceID', d360: 'Device: Device ID' },
-      { mce: 'Platform / PlatformVersion', d360: 'Device: OS Name, OS Version' },
-      { mce: 'ApplicationID', d360: 'Contact Point App: Software Application' },
+      { mce: '_DeviceID', d360: 'Device: Device ID' },
+      { mce: '_Platform / _PlatformVersion', d360: 'Device: OS Name, OS Version' },
+      { mce: '_APID', d360: 'Contact Point App: Software Application' },
     ],
     notes: ['Push engagement (sends, opens) lands in Device Application Engagement.'],
   },

@@ -34,3 +34,27 @@ describe('Data 360 crosswalk', () => {
     expect(getCrosswalk('Ent._Sent')?.view).toBe('_Sent');
   });
 });
+
+describe('schema fixes verified in a live account (Dec 2026)', () => {
+  const byName = new Map(getSeoSchemaTables().map((table) => [table.name, table]));
+  const names = (view: string) => byName.get(view)!.fields.map((field) => field.name);
+
+  it('has no triggered-send columns on _Unsubscribe, _Complaint or _SurveyResponse', () => {
+    for (const view of ['_Unsubscribe', '_Complaint', '_SurveyResponse']) {
+      expect(names(view)).not.toContain('TriggererSendDefinitionObjectID');
+      expect(names(view)).not.toContain('TriggeredSendCustomerKey');
+    }
+  });
+
+  it('uses underscore-prefixed columns on the push views', () => {
+    expect(names('_PushAddress')).toContain('_DeviceID');
+    expect(names('_PushTag')).toEqual([
+      '_DeviceID',
+      '_Value',
+      '_CreatedDate',
+      '_CreatedBy',
+      '_ModifiedDate',
+      '_ModifiedBy',
+    ]);
+  });
+});

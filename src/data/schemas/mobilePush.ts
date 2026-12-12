@@ -1,76 +1,80 @@
 import type { DataViewTable } from './types.js';
-import { ENGAGEMENT_SUBSCRIBER_ID, field, rel } from './helpers.js';
+import { field, rel } from './helpers.js';
 
-const PUSH_DEVICE = [rel('_PushAddress', 'DeviceID'), rel('_PushTag', 'DeviceID')];
+const PUSH_DEVICE = [rel('_PushAddress', '_DeviceID'), rel('_PushTag', '_DeviceID')];
 
-/** MobilePush channel — device registration and opt-in state per application. */
+/**
+ * MobilePush channel — device registration and tags.
+ * Column names start with an underscore; alias them (e.g. _DeviceID AS DeviceID)
+ * before writing results to a data extension. Names verified with Check Query
+ * against a live account in December 2026.
+ */
 export const mobilePushDataViews: DataViewTable[] = [
   {
     name: '_PushAddress',
     description:
-      'MobilePush device registrations: system tokens, opt-in status, and application binding per subscriber device.',
+      'MobilePush device registrations: device and contact IDs, platform, opt-in state and push tokens. Column names start with an underscore.',
     category: 'Mobile',
     fields: [
-      field('DeviceID', 'Text', 'Unique device identifier for the MobilePush endpoint.', {
+      field('_DeviceID', 'Text', 'Unique device identifier for the MobilePush endpoint.', {
         length: 200,
         isPrimaryKey: true,
         relatesTo: PUSH_DEVICE,
       }),
-      field('SubscriberID', 'Number', 'Subscriber linked to the device.', {
-        relatesTo: ENGAGEMENT_SUBSCRIBER_ID,
-      }),
-      field('SubscriberKey', 'Text', 'Subscriber key for the device owner.', {
-        length: 254,
+      field('_ContactID', 'Number', 'Contact Builder contact ID for the device owner.'),
+      field('_APID', 'Text', 'MobilePush application ID.', { isNullable: true }),
+      field('_Status', 'Text', 'Device registration status.', { isNullable: true }),
+      field('_Source', 'Text', 'Where the registration came from.', { isNullable: true }),
+      field('_SourceObjectId', 'Text', 'ID of the source object that created the record.', { isNullable: true }),
+      field('_Platform', 'Text', 'Device operating system (for example iOS or Android).', { isNullable: true }),
+      field('_PlatformVersion', 'Text', 'Operating system version.', { isNullable: true }),
+      field('_Alias', 'Text', 'Alias set by the app for the device.', { isNullable: true }),
+      field('_OptOutStatusID', 'Number', 'Opt-out status code.', { isNullable: true }),
+      field('_OptOutMethodID', 'Number', 'How the device opted out.', { isNullable: true }),
+      field('_OptOutDate', 'Date', 'When the device opted out of push.', { isNullable: true }),
+      field('_OptInStatusID', 'Number', 'Opt-in status code.', { isNullable: true }),
+      field('_OptInMethodID', 'Number', 'How the device opted in.', { isNullable: true }),
+      field('_OptInDate', 'Date', 'When the device opted in to push.', { isNullable: true }),
+      field('_Channel', 'Text', 'Channel the registration belongs to.', { isNullable: true }),
+      field('_CreatedDate', 'Date', 'When the record was created.'),
+      field('_CreatedBy', 'Number', 'User or process that created the record.', { isNullable: true }),
+      field('_ModifiedDate', 'Date', 'When the record was last updated.', { isNullable: true }),
+      field('_ModifiedBy', 'Number', 'User or process that last updated the record.', { isNullable: true }),
+      field('_City', 'Text', 'City reported for the device owner.', { isNullable: true }),
+      field('_State', 'Text', 'State or province reported for the device owner.', { isNullable: true }),
+      field('_ZipCode', 'Text', 'Postal code reported for the device owner.', { isNullable: true }),
+      field('_FirstName', 'Text', 'First name reported for the device owner.', { isNullable: true }),
+      field('_LastName', 'Text', 'Last name reported for the device owner.', { isNullable: true }),
+      field('_UTCOffset', 'Decimal', 'Device UTC offset.', { isNullable: true }),
+      field('_IsHonorDST', 'Boolean', 'Whether daylight saving time is applied.', { isNullable: true }),
+      field('_SystemToken', 'Text', 'Push token issued by the operating system.', { isNullable: true }),
+      field('_ProviderToken', 'Text', 'Push token issued by the push provider.', { isNullable: true }),
+      field('_Badge', 'Number', 'Last known badge count.', { isNullable: true }),
+      field('_LocationEnabled', 'Boolean', 'Whether location services are enabled for the app.', {
         isNullable: true,
-        relatesTo: [rel('_Subscribers', 'SubscriberKey')],
       }),
-      field('DeviceType', 'Text', 'Platform type (e.g., iOS, Android).', { length: 50, isNullable: true }),
-      field('SystemToken', 'Text', 'Push notification system token from the OS.', {
-        length: 500,
-        isNullable: true,
-      }),
-      field('OptInStatus', 'Text', 'Opt-in state for push on this device.', { length: 50 }),
-      field('OptInDate', 'Date', 'When the subscriber opted in to push.', { isNullable: true }),
-      field('OptOutDate', 'Date', 'When the subscriber opted out of push.', { isNullable: true }),
-      field('CreatedDate', 'Date', 'Record created in MobilePush.'),
-      field('ModifiedDate', 'Date', 'Last update to the device registration.'),
-      field('ApplicationID', 'Text', 'MobilePush application GUID.', { length: 36, isNullable: true }),
-      field('ContactID', 'Number', 'Contact ID when synchronized from Contact Builder.', { isNullable: true }),
-      field('Platform', 'Text', 'OS platform version string.', { length: 100, isNullable: true }),
-      field('PlatformVersion', 'Text', 'Detailed platform version.', { length: 50, isNullable: true }),
-      field('HardwareId', 'Text', 'Hardware identifier when provided by the SDK.', {
-        length: 200,
-        isNullable: true,
-      }),
-      field('Badge', 'Number', 'Last known badge count.', { isNullable: true }),
-      field('LocationEnabled', 'Boolean', 'Whether location services are enabled for the app.'),
-      field('TimeZone', 'Text', 'Device timezone offset or name.', { length: 50, isNullable: true }),
-      field('Source', 'Text', 'Registration source (SDK, API, Journey).', { length: 100, isNullable: true }),
-      field('Status', 'Text', 'Device registration status.', { length: 50, isNullable: true }),
+      field('_TimeZone', 'Text', 'Device time zone.', { isNullable: true }),
+      field('_Device', 'Text', 'Device model.', { isNullable: true }),
+      field('_HardwareId', 'Text', 'Hardware identifier when the SDK provides it.', { isNullable: true }),
+      field('_DeviceType', 'Text', 'Device type.', { isNullable: true }),
     ],
   },
   {
     name: '_PushTag',
     description:
-      'Tags assigned to MobilePush devices for audience segmentation and triggered sends.',
+      'Tags assigned to MobilePush devices for audience segmentation. Column names start with an underscore.',
     category: 'Mobile',
     fields: [
-      field('DeviceID', 'Text', 'Device the tag is applied to.', {
+      field('_DeviceID', 'Text', 'Device the tag is applied to.', {
         length: 200,
         isPrimaryKey: true,
         relatesTo: PUSH_DEVICE,
       }),
-      field('TagName', 'Text', 'Tag label used in MobilePush audiences.', {
-        length: 128,
-        isPrimaryKey: true,
-      }),
-      field('CreatedDate', 'Date', 'When the tag was assigned to the device.'),
-      field('ModifiedDate', 'Date', 'Last modification of the tag assignment.'),
-      field('Source', 'Text', 'How the tag was applied (API, Journey, Import).', {
-        length: 100,
-        isNullable: true,
-      }),
-      field('Active', 'Boolean', 'Whether the tag assignment is currently active.'),
+      field('_Value', 'Text', 'The tag value.', { isPrimaryKey: true }),
+      field('_CreatedDate', 'Date', 'When the tag was assigned.'),
+      field('_CreatedBy', 'Number', 'User or process that assigned the tag.', { isNullable: true }),
+      field('_ModifiedDate', 'Date', 'When the tag assignment last changed.', { isNullable: true }),
+      field('_ModifiedBy', 'Number', 'User or process that last changed the tag.', { isNullable: true }),
     ],
   },
 ];

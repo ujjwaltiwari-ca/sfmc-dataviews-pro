@@ -14,6 +14,8 @@ export const CHANGELOG: ChangelogEntry[] = [
       'New Data 360 crosswalk at /data-360/ — where every data view lands in Data 360 and MC Next, based on Salesforce\'s published starter bundle mappings',
       'An "In Data 360 and MC Next" section on every /views/ page: DMO, bundle stream, field mappings, gaps and a Data 360 SQL sketch',
       'Data 360 status on every data view card',
+      'Field names re-checked against a live Marketing Cloud account: fixed _PushAddress and _PushTag (underscore-prefixed columns) and removed triggered-send columns from _Unsubscribe, _Complaint and _SurveyResponse',
+      'Generated SQL now aliases underscore-prefixed columns (for example _MobileNumber AS MobileNumber) so results can be saved to a data extension',
       'Faster first load: the SQL editor now downloads only when the sandbox opens',
       'Tidier mobile toolbar, and What\'s New no longer opens by itself',
     ],

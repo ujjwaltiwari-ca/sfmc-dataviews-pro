@@ -168,11 +168,12 @@ function findExampleDateFilterField(table: DataViewTable): string | null {
 export function buildExampleSelectSql(table: DataViewTable): string {
   const columns = pickExampleColumns(table);
   const dateField = findExampleDateFilterField(table);
-  const lines = [
-    'SELECT TOP 100',
-    `  ${columns.join(', ')}`,
-    `FROM ${table.name}`,
-  ];
+  const selectList = columns.map((column) =>
+    column.startsWith('_') ? `${column} AS ${column.replace(/^_+/, '')}` : column,
+  );
+  const fromTable =
+    table.name === '_EnterpriseAttribute' ? `ENT.${table.name}` : table.name;
+  const lines = ['SELECT TOP 100', `  ${selectList.join(', ')}`, `FROM ${fromTable}`];
 
   if (dateField) {
     lines.push(`WHERE ${dateField} >= DATEADD(day, -30, GETDATE())`);

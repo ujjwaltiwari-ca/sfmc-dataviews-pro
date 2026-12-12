@@ -29,7 +29,9 @@ export const subscriptionDataViews: DataViewTable[] = [
       'Unsubscribe events tied to sends (preference center, complaints, list-unsubscribe header). Six-month retention. For current status see _Subscribers or _ListSubscribers.',
     category: 'Subscription',
     fields: [
-      ...engagementEventFields('EventDate', 'Timestamp when the unsubscribe occurred.'),
+      ...engagementEventFields('EventDate', 'Timestamp when the unsubscribe occurred.', {
+        triggeredSendFields: false,
+      }),
       field('IsUnique', 'Boolean', 'First unsubscribe occurrence for the subscriber on this job.'),
     ],
   },

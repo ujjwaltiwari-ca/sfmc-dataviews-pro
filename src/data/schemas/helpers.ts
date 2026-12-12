@@ -83,11 +83,17 @@ export function field(
   };
 }
 
-/** Composite engagement event keys shared by Sent, Open, Click, Bounce, etc. */
+/**
+ * Composite engagement event keys shared by Sent, Open, Click, Bounce, etc.
+ * _Unsubscribe, _Complaint and _SurveyResponse have no triggered-send columns
+ * (Marketing Cloud rejects them; verified with Check Query, December 2026).
+ */
 export function engagementEventFields(
   eventDateField: string,
   eventDateDescription: string,
+  options: { triggeredSendFields?: boolean } = {},
 ): DataViewField[] {
+  const triggeredSendFields = options.triggeredSendFields ?? true;
   return [
     field('AccountID', 'Number', 'Parent account ID (MID).'),
     field('OYBAccountID', 'Number', 'Child Business Unit MID that owns the row; null on parent BU queries.', {
@@ -109,14 +115,18 @@ export function engagementEventFields(
     }),
     field(eventDateField, 'Date', eventDateDescription, { isIndexed: true }),
     field('Domain', 'Text', 'Domain associated with the event.', { length: 128 }),
-    field('TriggererSendDefinitionObjectID', 'Text', 'Triggered send definition object ID.', {
-      length: 36,
-      isNullable: true,
-      relatesTo: JOURNEY_TRIGGER_SEND,
-    }),
-    field('TriggeredSendCustomerKey', 'Text', 'Triggered send customer key.', {
-      length: 36,
-      isNullable: true,
-    }),
+    ...(triggeredSendFields
+      ? [
+          field('TriggererSendDefinitionObjectID', 'Text', 'Triggered send definition object ID.', {
+            length: 36,
+            isNullable: true,
+            relatesTo: JOURNEY_TRIGGER_SEND,
+          }),
+          field('TriggeredSendCustomerKey', 'Text', 'Triggered send customer key.', {
+            length: 36,
+            isNullable: true,
+          }),
+        ]
+      : []),
   ];
 }

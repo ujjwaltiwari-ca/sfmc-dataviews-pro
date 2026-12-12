@@ -1114,6 +1114,14 @@ function tableNameToSelectAliasPrefix(tableName: string): string {
   return tableName.startsWith('_') ? tableName.slice(1) : tableName;
 }
 
+/**
+ * Data extension field names can't start with an underscore, so columns such as
+ * _MobileNumber or _DeviceID are aliased (MobileNumber, DeviceID) in the SELECT.
+ */
+function stripLeadingUnderscores(name: string): string {
+  return name.replace(/^_+/, '');
+}
+
 function buildSelectOutputAlias(tableName: string, fieldName: string): string {
   return `${tableNameToSelectAliasPrefix(tableName)}${fieldName}`;
 }
@@ -1225,8 +1233,10 @@ function buildSelectFields(
         userSelectedTableNames,
         duplicateFieldNames,
       )
-        ? `${alias}.${field.name} AS ${buildSelectOutputAlias(tableName, field.name)}`
-        : `${alias}.${field.name}`;
+        ? `${alias}.${field.name} AS ${stripLeadingUnderscores(buildSelectOutputAlias(tableName, field.name))}`
+        : field.name.startsWith('_')
+          ? `${alias}.${field.name} AS ${stripLeadingUnderscores(field.name)}`
+          : `${alias}.${field.name}`;
       fields.push({
         table: tableName,
         alias,
