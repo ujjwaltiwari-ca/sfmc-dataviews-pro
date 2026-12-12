@@ -6,11 +6,9 @@ import {
   useMemo,
   useRef,
   useState,
-  type FormEvent,
 } from 'react';
-import { Lock } from 'lucide-react';
+import { track } from './utils/analytics';
 import { Analytics } from '@vercel/analytics/react';
-import { BRAND_NAME } from './constants/brand';
 import {
   canvasGridGapClassName,
   canvasGridItemClassName,
@@ -47,7 +45,6 @@ import { DataViewCard } from './components/DataViewCard';
 import { FieldLookupResults } from './components/FieldLookupResults';
 import { Header } from './components/Header';
 import { SchemaGraph } from './components/SchemaGraph';
-import { SchemaArchitectMark } from './components/SchemaArchitectMark';
 import { SiteFooter } from './components/SiteFooter';
 import { SessionRestoredBanner } from './components/SessionRestoredBanner';
 import { WhatsNewModal } from './components/WhatsNewModal';
@@ -82,17 +79,7 @@ import {
 } from './utils/schemaExplorer';
 import { sfmcQueryTemplates } from './data/queryTemplates';
 
-type StagingGateStatus = 'loading' | 'disabled' | 'locked' | 'unlocked';
-
 const RELATION_LEAVE_DELAY_MS = 40;
-
-function StagingBootScreen() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50/50 text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-400">
-      Loading…
-    </div>
-  );
-}
 
 const SHOW_DETAILS_STORAGE_KEY = 'sfmc-show-details';
 
@@ -106,131 +93,6 @@ function readShowDetailsPreference(): boolean {
   } catch {
     return true;
   }
-}
-
-async function fetchStagingGateStatus(): Promise<StagingGateStatus> {
-  try {
-    const response = await fetch('/api/staging', { credentials: 'include' });
-    if (!response.ok) {
-      return 'locked';
-    }
-    const payload = (await response.json()) as { enabled?: boolean; unlocked?: boolean };
-    if (!payload.enabled) {
-      return 'disabled';
-    }
-    return payload.unlocked ? 'unlocked' : 'locked';
-  } catch {
-    return 'locked';
-  }
-}
-
-async function submitStagingPassword(password: string): Promise<'ok' | 'invalid' | 'rate_limited'> {
-  try {
-    const response = await fetch('/api/staging', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ password }),
-    });
-    if (response.status === 429) {
-      return 'rate_limited';
-    }
-    if (!response.ok) {
-      return 'invalid';
-    }
-    const payload = (await response.json()) as { unlocked?: boolean };
-    return payload.unlocked === true ? 'ok' : 'invalid';
-  } catch {
-    return 'invalid';
-  }
-}
-
-function StagingGateScreen({ onUnlock }: { onUnlock: () => void }) {
-  const [passwordInput, setPasswordInput] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault();
-    setError(null);
-    setIsSubmitting(true);
-
-    try {
-      const result = await submitStagingPassword(passwordInput);
-      if (result === 'ok') {
-        onUnlock();
-        return;
-      }
-      if (result === 'rate_limited') {
-        setError('Too many attempts. Please wait and try again.');
-      } else {
-        setError('Incorrect password. Please try again.');
-      }
-      setPasswordInput('');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-slate-950 px-4 text-white">
-      <div
-        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,rgba(6,182,212,0.15),transparent)]"
-        aria-hidden
-      />
-
-      <div className="relative w-full max-w-sm text-center">
-        <SchemaArchitectMark className="mx-auto h-14 w-14 rounded-xl shadow-lg shadow-cyan-500/30 ring-1 ring-white/10" />
-
-        <h1 className="mt-6 flex items-center justify-center gap-2 text-lg font-semibold tracking-tight sm:text-xl">
-          <Lock className="h-5 w-5 shrink-0 text-cyan-400" aria-hidden />
-          {BRAND_NAME} — Private Preview
-        </h1>
-        <p className="mt-2 text-sm text-slate-400">
-          Enter the preview password to access the workspace.
-        </p>
-
-        <form onSubmit={handleSubmit} className="mt-8 space-y-3 text-left">
-          <label htmlFor="staging-password" className="sr-only">
-            Staging password
-          </label>
-          <input
-            id="staging-password"
-            type="password"
-            autoComplete="current-password"
-            value={passwordInput}
-            onChange={(event) => setPasswordInput(event.target.value)}
-            placeholder="Password"
-            className="w-full rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-sm text-white placeholder:text-slate-500 transition-colors focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/30"
-          />
-
-          {error ? (
-            <p className="text-center text-xs text-rose-400" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <button
-            type="submit"
-            disabled={!passwordInput.trim() || isSubmitting}
-            className="w-full rounded-xl bg-white px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isSubmitting ? 'Verifying…' : 'Unlock'}
-          </button>
-        </form>
-
-        <footer className="absolute inset-x-0 bottom-6 text-center text-xs text-slate-500">
-          <a href="/privacy/" className="transition-colors hover:text-slate-300">
-            Privacy Policy
-          </a>
-          <span aria-hidden> · </span>
-          <a href="/terms/" className="transition-colors hover:text-slate-300">
-            Terms of Use
-          </a>
-        </footer>
-      </div>
-    </div>
-  );
 }
 
 function AppMain() {
@@ -491,6 +353,7 @@ function AppMain() {
     const url = buildWorkspaceShareUrl(workspaceSnapshot);
     try {
       await navigator.clipboard.writeText(url);
+      track('workspace_link_copy');
       return true;
     } catch {
       return false;
@@ -800,33 +663,6 @@ function AppMain() {
 }
 
 function App() {
-  const [stagingStatus, setStagingStatus] = useState<StagingGateStatus>('loading');
-
-  useEffect(() => {
-    let isMounted = true;
-    void fetchStagingGateStatus().then((status) => {
-      if (isMounted) {
-        setStagingStatus(status);
-      }
-    });
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  if (stagingStatus === 'loading') {
-    return <StagingBootScreen />;
-  }
-
-  if (stagingStatus === 'locked') {
-    return (
-      <>
-        <StagingGateScreen onUnlock={() => setStagingStatus('unlocked')} />
-        <Analytics />
-      </>
-    );
-  }
-
   return (
     <>
       <AppMain />

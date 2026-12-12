@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
-const ROOT_STATIC_SLUGS = new Set(['privacy', 'terms']);
+const ROOT_STATIC_SLUGS = new Set(['privacy', 'terms', 'data-360']);
 
 /**
  * Vite dev does not map `/views/sent/` → `public/views/sent/index.html` (SPA wins).

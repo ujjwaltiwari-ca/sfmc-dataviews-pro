@@ -92,6 +92,14 @@
     color: #0e7490;
     margin-right: 0.35rem;
   }
+  .badge { white-space: nowrap; }
+  table.xw td:nth-child(2) { width: 1%; }
+  .badge-bundle { background: #ecfdf5; color: #047857; }
+  .badge-partial { background: #fffbeb; color: #b45309; }
+  .badge-custom { background: #eff6ff; color: #1d4ed8; }
+  .badge-none { background: #f1f5f9; color: #475569; }
+  h3 { font-size: 0.95rem; margin: 1rem 0 0.35rem; }
+  td { vertical-align: top; }
   code, pre {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.82rem;
@@ -142,6 +150,10 @@
   }
   .meta { font-size: 0.85rem; margin-top: 0.35rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  @media (max-width: 640px) {
+    table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .card { padding: 1rem; }
+  }
   th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   th { background: #f1f5f9; font-weight: 600; color: #334155; }
   @media (prefers-color-scheme: dark) {
@@ -153,6 +165,9 @@
   @media (max-width: 640px) { ul.index-list { columns: 1; } }
   ul.index-list li { margin-bottom: 0.35rem; break-inside: avoid; }</style>
   <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Excluding Test Sends from _Sent Queries","description":"Filter test and preview sends out of SFMC _Sent reporting using Category or test-send patterns — keep production metrics clean.","url":"https://dataviews.pro/guides/exclude-test-sends-filter/","author":{"@type":"Person","name":"Ujjwal Tiwari"},"publisher":{"@type":"Organization","name":"DataViews.pro"},"isPartOf":{"@type":"WebSite","name":"DataViews.pro","url":"https://dataviews.pro"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DataViews.pro","item":"https://dataviews.pro/"},{"@type":"ListItem","position":2,"name":"SQL Guides","item":"https://dataviews.pro/guides/"},{"@type":"ListItem","position":3,"name":"Excluding Test Sends from _Sent Queries","item":"https://dataviews.pro/guides/exclude-test-sends-filter/"}]}]}</script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-SBP695LGQ5"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-SBP695LGQ5');
+  document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[data-track]');if(a){gtag('event',a.getAttribute('data-track'),{link_url:a.getAttribute('href'),page_path:location.pathname});}});</script>
 </head>
 <body>
   <div class="wrap">
@@ -189,7 +204,7 @@ GROUP BY s.JobID</code></pre>
   
 </section>
       <div class="actions">
-        <a class="btn btn-primary" href="/?t=_Sent,_Job&amp;sb=1">Try in workspace</a>
+        <a class="btn btn-primary" href="/?t=_Sent,_Job&amp;sb=1" data-track="open_workspace">Try in workspace</a>
         <a class="btn btn-secondary" href="/guides/">All guides</a>
       </div>
       <p class="muted" style="margin-top:1rem">Related reference: <a href="/views/sent/"><code>_Sent</code></a> · <a href="/views/job/"><code>_Job</code></a></p>

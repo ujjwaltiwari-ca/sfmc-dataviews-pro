@@ -7,6 +7,18 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.2',
+    date: 'December 2026',
+    title: 'Data 360 crosswalk',
+    highlights: [
+      'New Data 360 crosswalk at /data-360/ — where every data view lands in Data 360 and MC Next, based on Salesforce\'s published starter bundle mappings',
+      'An "In Data 360 and MC Next" section on every /views/ page: DMO, bundle stream, field mappings, gaps and a Data 360 SQL sketch',
+      'Data 360 status on every data view card',
+      'Faster first load: the SQL editor now downloads only when the sandbox opens',
+      'Tidier mobile toolbar, and What\'s New no longer opens by itself',
+    ],
+  },
+  {
     version: '1.1',
     date: 'June 2026',
     title: 'Workspace retention & practitioner depth',
@@ -34,7 +46,7 @@ export const CHANGELOG: ChangelogEntry[] = [
 ];
 
 export const WHATS_NEW_STORAGE_KEY = 'sfmc-whats-new-seen';
-export const WHATS_NEW_VERSION = '1.1';
+export const WHATS_NEW_VERSION = '1.2';
 export const VISIT_COUNT_STORAGE_KEY = 'sfmc-visit-count';
 
 export function hasSeenWhatsNew(): boolean {
@@ -64,16 +76,10 @@ export function recordAppVisit(): number {
   }
 }
 
-/** Auto-open What's New only from the second visit onward. */
+/**
+ * What's New never opens by itself: it covered the workspace for first-time
+ * visitors. The footer badge points returning users to it instead.
+ */
 export function shouldAutoOpenWhatsNew(): boolean {
-  if (hasSeenWhatsNew()) {
-    return false;
-  }
-
-  try {
-    const visits = Number.parseInt(localStorage.getItem(VISIT_COUNT_STORAGE_KEY) ?? '0', 10);
-    return visits >= 2;
-  } catch {
-    return false;
-  }
+  return false;
 }

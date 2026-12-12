@@ -1,4 +1,5 @@
 import { BRAND_LAUNCH_CTA, BRAND_NAME } from '../constants/brand.js';
+import { staticGaSnippet } from '../constants/analytics.js';
 import { SCHEMA_DISCLAIMER, SCHEMA_LAST_REVIEWED } from '../constants/schemaMeta.js';
 import { SELF_HOSTED_FONT_FACE_CSS } from './selfHostedFonts.js';
 import { escapeHtml, SITE_ORIGIN } from '../utils/seoStatic.js';
@@ -82,6 +83,14 @@ export const STATIC_PAGE_STYLES = `
     color: #0e7490;
     margin-right: 0.35rem;
   }
+  .badge { white-space: nowrap; }
+  table.xw td:nth-child(2) { width: 1%; }
+  .badge-bundle { background: #ecfdf5; color: #047857; }
+  .badge-partial { background: #fffbeb; color: #b45309; }
+  .badge-custom { background: #eff6ff; color: #1d4ed8; }
+  .badge-none { background: #f1f5f9; color: #475569; }
+  h3 { font-size: 0.95rem; margin: 1rem 0 0.35rem; }
+  td { vertical-align: top; }
   code, pre {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 0.82rem;
@@ -132,6 +141,10 @@ export const STATIC_PAGE_STYLES = `
   }
   .meta { font-size: 0.85rem; margin-top: 0.35rem; }
   table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+  @media (max-width: 640px) {
+    table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .card { padding: 1rem; }
+  }
   th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   th { background: #f1f5f9; font-weight: 600; color: #334155; }
   @media (prefers-color-scheme: dark) {
@@ -199,6 +212,7 @@ export function renderStaticPageLayout(options: {
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>${STATIC_PAGE_STYLES}</style>
   ${jsonLdBlock}
+  ${staticGaSnippet()}
 </head>
 <body>
   <div class="wrap">
@@ -221,5 +235,5 @@ export function guidesBreadcrumb(suffix = ''): string {
 }
 
 export function primaryCta(href: string, label = BRAND_LAUNCH_CTA): string {
-  return `<a class="btn btn-primary" href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
+  return `<a class="btn btn-primary" href="${escapeHtml(href)}" data-track="open_workspace">${escapeHtml(label)}</a>`;
 }

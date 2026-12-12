@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { generateData360StaticAssets, renderData360Section } from './generateData360Static.js';
 import { generateGuideStaticAssets } from './generateGuideStatic.js';
 import {
   primaryCta,
@@ -105,6 +106,7 @@ function renderViewPage(table: DataViewTable, tablesByName: Map<string, DataView
       <pre><code>${escapeHtml(exampleSql)}</code></pre>
       <p class="muted">Valid in Query Studio and Automation Studio Query Activities. GROUP BY is only needed for aggregates; ORDER BY is optional but recommended with TOP so rows are meaningful. Narrow date ranges on large tracking views to avoid timeouts.</p>
     </section>
+    ${renderData360Section(table)}
   `;
 
   const jsonLd = {
@@ -174,8 +176,9 @@ function renderIndexPage(tables: DataViewTable[]): string {
       <div class="actions">
         ${primaryCta('/')}
         <a class="btn btn-secondary" href="/guides/">SQL Guides</a>
+        <a class="btn btn-secondary" href="/data-360/">Data 360 crosswalk</a>
       </div>
-      <p class="muted" style="font-size:0.82rem;margin-top:0.75rem">Schema reference last reviewed ${SCHEMA_LAST_REVIEWED}</p>
+      <p class="muted" style="font-size:0.82rem;margin-top:0.75rem">Schema reference last reviewed ${SCHEMA_LAST_REVIEWED}. Planning a move to MC Next? <a href="/data-360/">See where every data view lands in Data 360</a>.</p>
     </header>
     ${sections}
   `;
@@ -241,7 +244,8 @@ export function generateSeoStaticAssets(): { tableCount: number; pageCount: numb
   fs.writeFileSync(path.join(PUBLIC_VIEWS_DIR, 'index.html'), renderIndexPage(tables), 'utf8');
 
   const { guideUrls } = generateGuideStaticAssets();
-  writeViewsSitemap(tables, guideUrls);
+  const data360Url = generateData360StaticAssets(tables);
+  writeViewsSitemap(tables, [...guideUrls, data360Url]);
 
-  return { tableCount: tables.length, pageCount: tables.length + 1 };
+  return { tableCount: tables.length, pageCount: tables.length + 2 };
 }

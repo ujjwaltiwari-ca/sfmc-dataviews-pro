@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 
-const MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim();
+import { GA_MEASUREMENT_ID } from '../constants/analytics';
+
+const MEASUREMENT_ID = import.meta.env.VITE_GA_MEASUREMENT_ID?.trim() || GA_MEASUREMENT_ID;
 
 export function GoogleAnalytics() {
   useEffect(() => {

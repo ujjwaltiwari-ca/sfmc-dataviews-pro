@@ -10,7 +10,7 @@
 - **Architect**: Ujjwal Tiwari — Senior Salesforce Platform Architect, Waterloo, Ontario, Canada
 - **Website**: https://ujjwaltiwari.com
 - **Scope**: 29+ core SFMC marketing data views including _Subscribers, _Job, _Sent, _Open, _Click, _Bounce, _Journey, and Mobile Push views
-- **Status**: Version 1.0 (General Availability)
+- **Status**: Version 1.2 (December 2026)
 
 ## Full documentation
 
@@ -19,6 +19,7 @@ https://dataviews.pro/llms-full.txt
 
 ## Key capabilities
 
+- Data 360 crosswalk: where every SFMC data view lands in Data 360 / Marketing Cloud Next (DMO, starter bundle stream, field mappings, gaps, Data 360 SQL) — https://dataviews.pro/data-360/
 - Browse and search all SFMC Data View schemas with field types and descriptions
 - Visual join-path discovery with BFS routing across related tables
 - SQL Sandbox with auto-generated JOINs, bridge tables, and copy-to-clipboard output

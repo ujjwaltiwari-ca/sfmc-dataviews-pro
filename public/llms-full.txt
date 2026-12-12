@@ -112,7 +112,11 @@ Engineered with the assistance of **Gemini** and **Cursor AI**. System prompts a
 
 ## Release Status
 
-**Version 1.0 (General Availability)** — Schema reference pages at `/views/` are publicly available. Feedback welcome via LinkedIn or the architect's website.
+**Version 1.2 (December 2026)** — Schema reference pages at `/views/`, practitioner guides at `/guides/`, and the Data 360 crosswalk at `/data-360/` are publicly available. Feedback welcome via LinkedIn or the architect's website.
+
+## Data 360 crosswalk
+
+https://dataviews.pro/data-360/ maps each SFMC system data view to its Data 360 data model object (for example _Sent, _Open, _Click, _Bounce, _Unsubscribe and _Complaint → Email Engagement, told apart by Engagement Channel Action), lists what the Marketing Cloud Engagement starter bundle maps automatically, what does not carry over, and shows Data 360 SQL next to the MCE equivalent. Based on Salesforce's published starter bundle mappings, reviewed December 2026.
 
 ---
 

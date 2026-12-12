@@ -49,7 +49,7 @@ export const LEGAL_PAGES: LegalPageContent[] = [
       {
         heading: 'Cookies and local storage',
         paragraphs: [
-          'We use browser local storage for theme preference and workspace state. Optional staging access may set a short-lived HttpOnly cookie. Analytics providers may set their own cookies when enabled.',
+          'We use browser local storage for theme preference and workspace state. Analytics providers may set their own cookies when enabled.',
         ],
       },
       {

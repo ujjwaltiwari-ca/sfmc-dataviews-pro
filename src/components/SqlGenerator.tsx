@@ -1,4 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
+import { track } from '../utils/analytics';
 import {
   useCallback,
   useEffect,
@@ -840,6 +841,7 @@ export function SqlGenerator({
       return;
     }
     onActiveTemplateIdChange(templateId);
+    track('template_open', { template_id: templateId });
     onSandboxPreferencesChange({ editorTab: 'templates', isSandboxExpanded: true });
   };
 
@@ -994,10 +996,11 @@ export function SqlGenerator({
     try {
       await navigator.clipboard.writeText(stripLeadingSqlComments(sql));
       setCopied(true);
+      track('sql_copy', { tables: selectedTableNames.length });
     } catch {
       setCopied(false);
     }
-  }, [sql]);
+  }, [sql, selectedTableNames.length]);
 
   const handleCopy = useCallback(() => {
     if (copyValidation.hasFail) {
@@ -1141,14 +1144,6 @@ export function SqlGenerator({
               ) : null}
               {isExpanded ? (
                 <div className="flex flex-col items-end gap-1.5">
-                  {editorTab === 'live' && sql.trim().length > 0 ? (
-                    <CopyValidationPanel
-                      sql={sql}
-                      selectedTableNames={selectedTableNames}
-                      preferences={{ limitPast30Days, excludeTestSends }}
-                      disconnectedTables={disconnectedTables}
-                    />
-                  ) : null}
                   <button
                   type="button"
                   onClick={handleCopy}

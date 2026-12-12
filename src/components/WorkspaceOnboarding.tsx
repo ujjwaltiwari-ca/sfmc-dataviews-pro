@@ -1,4 +1,5 @@
 import { GitBranch, Mail, UserSearch, X } from 'lucide-react';
+import { track } from '../utils/analytics';
 import {
   ONBOARDING_INTENTS,
   type OnboardingIntent,
@@ -65,6 +66,16 @@ export function WorkspaceOnboarding({ onSelectIntent, onDismiss }: WorkspaceOnbo
           );
         })}
       </div>
+      <p className="mt-4 text-xs text-slate-600 dark:text-slate-400">
+        Planning a move to MC Next?{' '}
+        <a
+          href="/data-360/"
+          onClick={() => track('d360_crosswalk_link', { from: 'onboarding' })}
+          className="font-semibold text-violet-700 hover:underline dark:text-violet-300"
+        >
+          See where every data view lands in Data 360 →
+        </a>
+      </p>
     </section>
   );
 }

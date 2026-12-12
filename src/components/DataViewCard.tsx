@@ -1,4 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { CROSSWALK_STATUS_LABEL, getCrosswalk, type CrosswalkStatus } from '../data/data360Crosswalk';
+import { track } from '../utils/analytics';
+import { tableNameToSlug } from '../utils/seoStatic';
 import { AlertTriangle, Link2 } from 'lucide-react';
 import type { DataViewField, DataViewTable } from '../data/sfmcSchema';
 import { getKnownLimitations, getTableRetention } from '../data/tableMetadata';import { TruncatedText } from './TruncatedText';
@@ -153,7 +156,17 @@ const categoryThemes: Record<DataViewCategory, CategoryTheme> = {
   },
 };
 
-const CARD_HEADER_HEIGHT = 'h-[5.5rem]';
+const CARD_HEADER_HEIGHT = 'h-[6.75rem]';
+
+const D360_CHIP_CLASS: Record<CrosswalkStatus, string> = {
+  bundle:
+    'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-200 dark:hover:bg-emerald-900/50',
+  partial:
+    'bg-amber-50 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-900/50',
+  custom:
+    'bg-blue-50 text-blue-800 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-200 dark:hover:bg-blue-900/50',
+  none: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:bg-slate-800',
+};
 
 const FIELD_COLUMN_HEADER_CLASS =
   'text-[10px] font-medium uppercase tracking-[0.14em] text-slate-400 dark:text-slate-500';
@@ -226,6 +239,7 @@ export function DataViewCard({
 }: DataViewCardProps) {
   const theme = categoryThemes[table.category];
   const retentionPeriod = getTableRetention(table.name);
+  const crosswalk = getCrosswalk(table.name, table.category);
   const knownLimitations = getKnownLimitations(table.name);
   const limitationsPopoverId = useId();
   const [limitationsOpen, setLimitationsOpen] = useState(false);
@@ -363,6 +377,18 @@ export function DataViewCard({
           tooltipVariant="prose"
           className="line-clamp-2 h-8 text-xs leading-4 text-slate-500 dark:text-slate-400"
         />
+        {!compact && crosswalk ? (
+          <a
+            href={`/views/${tableNameToSlug(table.name)}/#d360-heading`}
+            onClick={() => track('d360_card_link', { view: table.name, status: crosswalk.status })}
+            className={`mt-1 inline-flex h-5 max-w-full items-center gap-1.5 self-start truncate rounded-md px-1.5 text-[11px] font-medium transition-colors ${D360_CHIP_CLASS[crosswalk.status]}`}
+            title={`Data 360: ${CROSSWALK_STATUS_LABEL[crosswalk.status]} — ${crosswalk.summary}`}
+          >
+            <span className="font-semibold">Data 360</span>
+            <span aria-hidden>·</span>
+            <span className="truncate">{crosswalk.summary}</span>
+          </a>
+        ) : null}
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col">

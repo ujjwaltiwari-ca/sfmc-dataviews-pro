@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { track } from '../utils/analytics';
 import {
   BookOpen,
   CheckSquare,
@@ -18,6 +19,7 @@ import {
   Zap,
   LayoutGrid,
   AlertTriangle,
+  ArrowRightLeft,
 } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext';
 import { BRAND_NAME, BRAND_TAGLINE } from '../constants/brand';
@@ -177,7 +179,7 @@ export function Header({ onOpenSqlTemplates }: HeaderProps) {
             </a>
 
             <nav
-              className="relative z-50 flex shrink-0 items-center gap-2 md:gap-4"
+              className="relative z-50 flex shrink-0 items-center gap-1.5 sm:gap-2 md:gap-4"
               aria-label="Global"
             >
               <button
@@ -189,17 +191,27 @@ export function Header({ onOpenSqlTemplates }: HeaderProps) {
                 title="Documentation & user guide"
               >
                 <BookOpen className="h-4 w-4 text-cyan-600 dark:text-cyan-400" aria-hidden />
-                <span>Docs</span>
+                <span className="sr-only sm:not-sr-only">Docs</span>
               </button>
+
+              <a
+                href="/data-360/"
+                className="btn-nav btn-nav-cyan"
+                title="Where every data view lands in Data 360 and MC Next"
+                onClick={() => track('d360_crosswalk_link', { from: 'header' })}
+              >
+                <ArrowRightLeft className="h-4 w-4 text-violet-600 dark:text-violet-400" aria-hidden />
+                <span className="sr-only lg:not-sr-only">Data 360</span>
+              </a>
 
               <button
                 type="button"
                 onClick={() => onOpenSqlTemplates?.()}
                 className="btn-nav btn-nav-amber"
+                aria-label="SQL Templates"
               >
                 <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden />
                 <span className="hidden sm:inline">SQL Templates</span>
-                <span className="sm:hidden">Templates</span>
               </button>
 
               <button

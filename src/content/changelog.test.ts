@@ -42,10 +42,11 @@ describe('changelog visit prompts', () => {
     expect(shouldAutoOpenWhatsNew()).toBe(false);
   });
 
-  it('auto-opens from the second visit when release notes are unseen', () => {
+  it('never auto-opens, even on repeat visits with unseen release notes', () => {
     recordAppVisit();
     recordAppVisit();
-    expect(shouldAutoOpenWhatsNew()).toBe(true);
+    recordAppVisit();
+    expect(shouldAutoOpenWhatsNew()).toBe(false);
   });
 
   it('does not auto-open after release notes are marked seen', () => {

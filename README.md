@@ -28,7 +28,7 @@ Live at [dataviews.pro](https://dataviews.pro).
 
 ```bash
 npm install
-cp .env.example .env.local   # optional — only GA and the staging gate use env vars
+cp .env.example .env.local   # optional — GA is the only env var
 npm run dev
 ```
 
@@ -40,11 +40,9 @@ See `.env.example`. Summary:
 
 | Variable | Scope | Purpose |
 |----------|-------|---------|
-| `VITE_GA_MEASUREMENT_ID` | Client | Google Analytics (production) |
-| `STAGING_PASSWORD` | Server / build | Optional pre-launch gate — **omit for public launch** |
-| `STAGING_COOKIE_SECRET` | Server | **Required in production** when `STAGING_PASSWORD` is set |
+| `VITE_GA_MEASUREMENT_ID` | Client | Google Analytics override (defaults to the dataviews.pro property in `src/constants/analytics.ts`) |
 
-The only API route (`/api/staging`, for the optional pre-launch gate) is proxied in dev via `vite.config.ts`.
+The site is fully static: no API routes and no server-side state.
 
 ## Scripts
 
@@ -65,9 +63,9 @@ src/
   data/schemas/   # SFMC Data View field definitions (source of truth)
   build/          # SEO + legal static page generators
   utils/          # SQL generator, workspace URL persistence, schema explorer
-api/              # Vercel serverless handler for the optional staging gate
 public/views/     # Generated static reference HTML (do not hand-edit)
 public/guides/    # Generated practitioner SQL guides (do not hand-edit)
+public/data-360/  # Generated Data 360 crosswalk (source: src/data/data360Crosswalk.ts)
 ```
 
 ## Workspace URL sharing

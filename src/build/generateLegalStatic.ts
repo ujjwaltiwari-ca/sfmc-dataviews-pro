@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { staticGaSnippet } from '../constants/analytics.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BRAND_NAME } from '../constants/brand.js';
@@ -74,6 +75,7 @@ function renderLegalPage(page: LegalPageContent): string {
   <meta property="og:image" content="${SITE_ORIGIN}/og-preview.png" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <style>${PAGE_STYLES}</style>
+  ${staticGaSnippet()}
 </head>
 <body>
   <div class="wrap">
