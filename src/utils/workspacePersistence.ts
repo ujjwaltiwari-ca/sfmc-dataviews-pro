@@ -14,7 +14,7 @@ import {
   SANDBOX_PREFS_VERSION,
 } from './safeSqlDefaults.js';
 
-export type SandboxEditorTab = 'live' | 'templates' | 'history' | 'saved';
+export type SandboxEditorTab = 'live' | 'templates' | 'history';
 
 /** URL query parameter keys (shareable workspace). */
 export const WORKSPACE_URL_KEYS = {
@@ -175,8 +175,12 @@ function parseEditorTab(value: string | null | undefined): SandboxEditorTab | nu
     return null;
   }
   const normalized = value.trim().toLowerCase();
-  if (normalized === 'live' || normalized === 'templates' || normalized === 'history' || normalized === 'saved') {
+  if (normalized === 'live' || normalized === 'templates' || normalized === 'history') {
     return normalized;
+  }
+  // The Saved tab was removed along with sign-in; fall back to the live editor.
+  if (normalized === 'saved') {
+    return 'live';
   }
   return null;
 }

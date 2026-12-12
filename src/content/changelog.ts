@@ -11,7 +11,6 @@ export const CHANGELOG: ChangelogEntry[] = [
     date: 'June 2026',
     title: 'Workspace retention & practitioner depth',
     highlights: [
-      'Saved queries (sign-in) — save, rename, restore SQL plus table selection and sandbox settings (up to 10 per user)',
       '28 starter templates with category filters and search — deliverability, engagement, journeys, SMS, and automation',
       '16 SEO practitioner guides at /guides/ — join patterns, Ent._Subscribers, complaints, SMS tracking, and more',
       'Known limitations on every data view card (⚠) — retention, join gotchas, and Query Studio pitfalls',
@@ -29,7 +28,6 @@ export const CHANGELOG: ChangelogEntry[] = [
       'SQL Sandbox with BFS auto-join pathfinding, templates, and Query Studio utilities',
       'Shareable workspace URLs — copy link to preserve table selections and sandbox settings',
       'Comfortable / Compact canvas density toggle for high-resolution screens',
-      'AI Copilot for signed-in users (schema browser and SQL sandbox remain free)',
       'Static reference pages at /views/ and practitioner SQL guides at /guides/',
     ],
   },

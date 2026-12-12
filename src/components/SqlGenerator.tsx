@@ -25,7 +25,6 @@ import {
   Hash,
   Info,
   Route,
-  Save,
   Search,
   Shield,
   Terminal,
@@ -54,8 +53,6 @@ import {
 } from '../utils/sqlGenerator';
 import { sfmcQueryTemplates, QUERY_TEMPLATE_CATEGORIES } from '../data/queryTemplates';
 import type { QueryTemplateCategory } from '../data/queryTemplates';
-import type { ViewSegmentId } from '../data/viewSegments';
-import type { BuContextMode } from '../constants/buContext';
 import { sfmcDataViews } from '../data/sfmcSchema';
 import { FieldExpressionLabel, SqlSyntaxSnippet } from './SqlStyledCode';
 import { getIdentifierSyntaxClass, SYNTAX_TEXT_CLASS } from '../utils/typeSyntax';
@@ -74,10 +71,6 @@ import { assessSqlCopyReadiness, copyValidationSummary } from '../utils/sqlCopyV
 import { TrackingQueryWarningDialog } from './TrackingQueryWarningDialog';
 import { SandboxSqlCodeMirror } from './SandboxSqlCodeMirror';
 import { SandboxQueryHistory } from './SandboxQueryHistory';
-import { SavedQueriesPanel } from './SavedQueriesPanel';
-import { createSavedQuery } from '../utils/savedQueriesApi';
-import type { SavedQuery } from '../utils/savedQueriesApi';
-import { useAuth } from '../context/authContext.shared';
 import { appendSandboxQuerySnapshot } from '../utils/sandboxQueryHistory';
 import type { SandboxQuerySnapshot } from '../utils/sandboxQueryHistory';
 import { sanitizeNumericSqlLiteral } from '../utils/sqlSanitize';
@@ -311,133 +304,6 @@ function TemplateLibraryGrid({
   );
 }
 
-function SaveQueryControl({
-  title,
-  sqlText,
-  tableSelection,
-  segment,
-  filterState,
-  onSaved,
-  onSignInRequired,
-}: {
-  title: string;
-  sqlText: string;
-  tableSelection: string[];
-  segment: ViewSegmentId;
-  filterState: {
-    sandboxPreferences: Partial<SandboxPreferences>;
-    buContext: BuContextMode;
-  };
-  onSaved: () => void;
-  onSignInRequired?: () => void;
-}) {
-  const { user } = useAuth();
-  const [open, setOpen] = useState(false);
-  const [queryTitle, setQueryTitle] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const canSave = sqlText.trim().length > 0 || tableSelection.length > 0;
-
-  const handleSave = async () => {
-    if (!user) {
-      onSignInRequired?.();
-      return;
-    }
-    if (!canSave) {
-      return;
-    }
-
-    setIsSaving(true);
-    setError(null);
-    try {
-      await createSavedQuery({
-        title: queryTitle.trim() || title,
-        sqlText,
-        tableSelection,
-        segment,
-        filterState,
-      });
-      setOpen(false);
-      setQueryTitle('');
-      onSaved();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : 'Save failed');
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  if (!canSave) {
-    return null;
-  }
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => {
-          if (!user) {
-            onSignInRequired?.();
-            return;
-          }
-          setOpen((previous) => !previous);
-        }}
-        className="inline-flex items-center gap-1.5 rounded-md border border-slate-700/60 bg-slate-900 px-2.5 py-1 text-xs font-medium text-slate-300 transition-all hover:border-sky-500/40 hover:bg-slate-800 hover:text-white focus:outline-none focus:ring-2 focus:ring-sky-500/40"
-      >
-        <Save className="h-3.5 w-3.5" aria-hidden />
-        Save query
-      </button>
-      {open ? (
-        <div className="absolute right-0 top-full z-20 mt-1 w-64 rounded-lg border border-slate-700 bg-slate-900 p-3 shadow-xl">
-          <label htmlFor="save-query-title" className="font-mono text-[10px] uppercase text-slate-500">
-            Query name
-          </label>
-          <input
-            id="save-query-title"
-            type="text"
-            value={queryTitle}
-            onChange={(event) => setQueryTitle(event.target.value)}
-            placeholder={title}
-            maxLength={120}
-            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 font-mono text-xs text-slate-100"
-            autoFocus
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                void handleSave();
-              }
-              if (event.key === 'Escape') {
-                setOpen(false);
-              }
-            }}
-          />
-          {error ? (
-            <p className="mt-2 text-[10px] text-red-400" role="alert">
-              {error}
-            </p>
-          ) : null}
-          <div className="mt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="rounded px-2 py-1 text-[10px] text-slate-400 hover:text-slate-200"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={() => void handleSave()}
-              className="rounded bg-sky-600 px-2 py-1 text-[10px] font-semibold text-white hover:bg-sky-500 disabled:opacity-50"
-            >
-              {isSaving ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 interface SqlGeneratorProps {
   selectedTableNames: string[];
@@ -451,7 +317,7 @@ interface SqlGeneratorProps {
   onSandboxPreferencesChange: (patch: Partial<SandboxPreferences>) => void;
   activeTemplateId: string | null;
   onActiveTemplateIdChange: (templateId: string | null) => void;
-  /** When true, skip overwriting sql from card-driven generation (e.g. copilot apply). */
+  /** When true, skip overwriting sql from card-driven generation (e.g. template or shared-link SQL). */
   preserveSql?: boolean;
   editorTab?: SandboxEditorTab;
   onEditorTabChange?: (tab: SandboxEditorTab) => void;
@@ -461,10 +327,6 @@ interface SqlGeneratorProps {
   onSandboxHeightChange?: (height: number) => void;
   /** When true, generated SQL uses Ent. prefix on system data views. */
   enterpriseBuMode?: boolean;
-  segment: ViewSegmentId;
-  buContext: BuContextMode;
-  onSignInRequired?: () => void;
-  onRestoreSavedQuery: (query: SavedQuery) => void;
   querySlotIndex?: number;
   querySlotLabels?: string[];
   onQuerySlotChange?: (index: number) => void;
@@ -704,10 +566,6 @@ export function SqlGenerator({
   templatesShortcutNonce = 0,
   onSandboxHeightChange,
   enterpriseBuMode = false,
-  segment,
-  buContext,
-  onSignInRequired,
-  onRestoreSavedQuery,
   querySlotIndex = 0,
   querySlotLabels = ['Query 1', 'Query 2', 'Query 3'],
   onQuerySlotChange,
@@ -717,7 +575,6 @@ export function SqlGenerator({
   const [copied, setCopied] = useState(false);
   const [copyWarningOpen, setCopyWarningOpen] = useState(false);
   const [historyRefreshNonce, setHistoryRefreshNonce] = useState(0);
-  const [savedQueriesRefreshNonce, setSavedQueriesRefreshNonce] = useState(0);
   const [sandboxHeight, setSandboxHeight] = useState(getDefaultSandboxHeight);
   const [isResizing, setIsResizing] = useState(false);
   const [showExpandHint, setShowExpandHint] = useState(false);
@@ -965,10 +822,6 @@ export function SqlGenerator({
       onActiveTemplateIdChange(null);
       return;
     }
-    if (tab === 'saved') {
-      onActiveTemplateIdChange(null);
-      return;
-    }
     onActiveTemplateIdChange(null);
   };
 
@@ -997,43 +850,6 @@ export function SqlGenerator({
   const showTemplateLibrary = editorTab === 'templates' && activeTemplateId === null;
   const showSqlEditor = editorTab === 'live' || activeTemplateId !== null;
   const showHistory = editorTab === 'history';
-  const showSaved = editorTab === 'saved';
-
-  const savedQueryFilterState = useMemo(
-    () => ({
-      sandboxPreferences: {
-        compactSelect,
-        limitPast30Days,
-        filterUniqueEvents,
-        excludeTestSends,
-        filterActiveSubscribersOnly,
-        filterByCampaignJobId,
-        campaignJobId,
-        includeTargetDeScaffolding,
-        keywordCase,
-      },
-      buContext,
-    }),
-    [
-      buContext,
-      campaignJobId,
-      compactSelect,
-      excludeTestSends,
-      filterActiveSubscribersOnly,
-      filterByCampaignJobId,
-      filterUniqueEvents,
-      includeTargetDeScaffolding,
-      keywordCase,
-      limitPast30Days,
-    ],
-  );
-
-  const defaultSavedQueryTitle = useMemo(() => {
-    if (selectedTableNames.length > 0) {
-      return selectedTableNames.join(' + ');
-    }
-    return 'Untitled Query';
-  }, [selectedTableNames]);
 
   useEffect(() => {
     if (editorTab !== 'live' || !sql.trim()) {
@@ -1325,7 +1141,7 @@ export function SqlGenerator({
               ) : null}
               {isExpanded ? (
                 <div className="flex flex-col items-end gap-1.5">
-                  {(editorTab === 'live' || editorTab === 'saved') && sql.trim().length > 0 ? (
+                  {editorTab === 'live' && sql.trim().length > 0 ? (
                     <CopyValidationPanel
                       sql={sql}
                       selectedTableNames={selectedTableNames}
@@ -1686,13 +1502,6 @@ export function SqlGenerator({
                               isActive={editorTab === 'history'}
                               onClick={() => handleEditorTabChange('history')}
                             />
-                            <EditorTabButton
-                              id="sql-tab-saved"
-                              label="Saved"
-                              icon={<Save className="h-3 w-3 shrink-0 text-sky-400/90" aria-hidden />}
-                              isActive={editorTab === 'saved'}
-                              onClick={() => handleEditorTabChange('saved')}
-                            />
                           </div>
                           <QueryStudioTipIcon tip={QUERY_STUDIO_TIP} />
                           {activeTemplateId && (
@@ -1750,18 +1559,7 @@ export function SqlGenerator({
                                 utilities active
                               </span>
                             )}
-                          {(editorTab === 'live' || editorTab === 'saved') && (
-                            <SaveQueryControl
-                              title={defaultSavedQueryTitle}
-                              sqlText={sql}
-                              tableSelection={selectedTableNames}
-                              segment={segment}
-                              filterState={savedQueryFilterState}
-                              onSaved={() => setSavedQueriesRefreshNonce((nonce) => nonce + 1)}
-                              onSignInRequired={onSignInRequired}
-                            />
-                          )}
-                          {(editorTab === 'live' || editorTab === 'saved') && sql.trim().length > 0 ? (
+                          {editorTab === 'live' && sql.trim().length > 0 ? (
                             <CopyValidationPanel
                               sql={sql}
                               selectedTableNames={selectedTableNames}
@@ -1802,9 +1600,7 @@ export function SqlGenerator({
                             ? 'sql-tab-live'
                             : editorTab === 'history'
                               ? 'sql-tab-history'
-                              : editorTab === 'saved'
-                                ? 'sql-tab-saved'
-                                : 'sql-tab-templates'
+                              : 'sql-tab-templates'
                         }
                         className={`m-2 flex min-h-0 flex-1 overflow-hidden rounded-md border border-slate-800/80 bg-[#0d1117] ${
                           showTemplateParametersPanel ? 'flex-row gap-2 p-2' : 'relative'
@@ -1814,12 +1610,6 @@ export function SqlGenerator({
                           <SandboxQueryHistory
                             onRestore={handleRestoreHistory}
                             refreshNonce={historyRefreshNonce}
-                          />
-                        ) : showSaved ? (
-                          <SavedQueriesPanel
-                            onRestore={onRestoreSavedQuery}
-                            onSignInRequired={onSignInRequired}
-                            refreshNonce={savedQueriesRefreshNonce}
                           />
                         ) : showTemplateLibrary ? (
                           <TemplateLibraryGrid onSelectTemplate={handleSelectTemplate} />
@@ -1846,7 +1636,7 @@ export function SqlGenerator({
                                 value={sql}
                                 onChange={handleSqlEditorChange}
                                 readOnly={isSqlEditorReadOnly}
-                                placeholder="Select data views to generate SQL, or paste a query from AI Copilot…"
+                                placeholder="Select data views to generate SQL, or paste your own query…"
                                 schemaTables={schema}
                                 completionTableNames={joinTables}
                                 defaultCompletionTable={

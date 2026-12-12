@@ -19,11 +19,8 @@ import {
   LayoutGrid,
   AlertTriangle,
 } from 'lucide-react';
-import { useAuth } from '../context/authContext.shared';
 import { useTheme } from '../context/ThemeContext';
 import { BRAND_NAME, BRAND_TAGLINE } from '../constants/brand';
-import { DAILY_COPILOT_QUERY_LIMIT } from '../constants/copilotQuota';
-import { AccountProfileDropdown } from './AccountProfileDropdown';
 import { PlatformInfoModal } from './PlatformInfoModal';
 import { SchemaArchitectMark } from './SchemaArchitectMark';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -64,9 +61,9 @@ const GUIDE_WORKFLOW = [
     body: 'Open Starter Templates for 28 practitioner patterns (filter by category or search). For long-form join walkthroughs, visit /guides/ — 16 articles covering _Sent→_Open, Ent._Subscribers, complaints, SMS, and more.',
   },
   {
-    title: 'Save and restore queries',
+    title: 'Restore and share queries',
     icon: Save,
-    body: 'Sign in to save named queries (up to 10) with SQL, table selection, segment, and sandbox settings. Use the Saved tab to restore; History keeps local snapshots in your browser.',
+    body: 'History keeps local snapshots of your queries in this browser, and your workspace is restored when you come back. Use Copy link to share a workspace, including its SQL, with a teammate.',
   },
   {
     title: 'Select tables for SQL',
@@ -105,22 +102,11 @@ const SHORTCUTS = [
 ] as const;
 
 type HeaderProps = {
-  onToggleCopilot: () => void;
-  isCopilotOpen?: boolean;
-  onSignInRequired?: () => void;
   onOpenSqlTemplates?: () => void;
-  onCloseCopilot?: () => void;
 };
 
-export function Header({
-  onToggleCopilot,
-  isCopilotOpen = false,
-  onSignInRequired,
-  onOpenSqlTemplates,
-  onCloseCopilot,
-}: HeaderProps) {
+export function Header({ onOpenSqlTemplates }: HeaderProps) {
   const { isDark, toggleTheme } = useTheme();
-  const { user, isAuthLoading, dailyUsageCount, dailyLimit } = useAuth();
   const [isDocsOpen, setIsDocsOpen] = useState(false);
   const [isPlatformInfoOpen, setIsPlatformInfoOpen] = useState(false);
   const docsPanelRef = useRef<HTMLDivElement>(null);
@@ -129,7 +115,6 @@ export function Header({
   useFocusTrap(docsPanelRef, isDocsOpen);
 
   const openDocs = () => {
-    onCloseCopilot?.();
     setIsDocsOpen(true);
   };
 
@@ -167,16 +152,6 @@ export function Header({
     };
   }, []);
 
-  const copilotUsageLabel =
-    user && dailyUsageCount !== null
-      ? `${dailyUsageCount}/${dailyLimit ?? DAILY_COPILOT_QUERY_LIMIT}`
-      : null;
-  const copilotAtLimit =
-    dailyUsageCount !== null && dailyUsageCount >= (dailyLimit ?? DAILY_COPILOT_QUERY_LIMIT);
-  const copilotLowUsage =
-    dailyUsageCount !== null &&
-    dailyUsageCount === (dailyLimit ?? DAILY_COPILOT_QUERY_LIMIT) - 1;
-
   return (
     <>
       <header className="relative overflow-visible border-b border-slate-200/80 bg-white/80 backdrop-blur-md dark:border-slate-800/80 dark:bg-slate-950/80">
@@ -205,63 +180,6 @@ export function Header({
               className="relative z-50 flex shrink-0 items-center gap-2 md:gap-4"
               aria-label="Global"
             >
-              <button
-                type="button"
-                onClick={onToggleCopilot}
-                aria-pressed={isCopilotOpen}
-                aria-expanded={isCopilotOpen}
-                title={
-                  user
-                    ? copilotUsageLabel
-                      ? `AI Copilot — ${copilotUsageLabel} queries used today`
-                      : 'AI Copilot — uses your canvas and sandbox context'
-                    : 'AI Copilot — sign in required'
-                }
-                className={`btn-nav btn-nav-violet relative ${
-                  isCopilotOpen ? 'btn-nav-violet-active' : ''
-                }`}
-              >
-                {!user && !isAuthLoading ? (
-                  <Lock className="h-3.5 w-3.5 shrink-0 text-violet-500 dark:text-violet-400" aria-hidden />
-                ) : null}
-                <Sparkles
-                  className={`h-4 w-4 ${isCopilotOpen ? 'text-violet-600 dark:text-violet-400' : 'text-violet-500 dark:text-violet-400'}`}
-                  aria-hidden
-                />
-                <span className="hidden sm:inline">AI Copilot</span>
-                <span className="sm:hidden">AI</span>
-                {copilotUsageLabel ? (
-                  <span
-                    className={`ml-0.5 rounded-md px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none ${
-                      copilotAtLimit
-                        ? 'bg-red-500 text-white'
-                        : copilotLowUsage
-                          ? 'bg-amber-500 text-white'
-                          : 'bg-violet-100 text-violet-700 dark:bg-violet-950/60 dark:text-violet-200'
-                    }`}
-                  >
-                    {copilotUsageLabel}
-                  </span>
-                ) : null}
-              </button>
-
-              {isAuthLoading ? (
-                <div
-                  className="h-10 w-24 animate-pulse rounded-xl border border-slate-200/60 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
-                  aria-hidden
-                />
-              ) : !user ? (
-                <button
-                  type="button"
-                  onClick={onSignInRequired}
-                  className="btn-nav border-slate-200/80 text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800"
-                >
-                  Sign In
-                </button>
-              ) : (
-                <AccountProfileDropdown onSignedOut={onSignInRequired} />
-              )}
-
               <button
                 type="button"
                 onClick={openDocs}
@@ -326,7 +244,7 @@ export function Header({
                     Documentation &amp; User Guide
                   </h2>
                   <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-                    Step-by-step guides for the schema canvas, SQL Sandbox, saved queries, templates,
+                    Step-by-step guides for the schema canvas, SQL Sandbox, query history, templates,
                     and shareable workspace links.
                   </p>
                 </div>
@@ -376,11 +294,6 @@ export function Header({
                   <li>
                     <strong className="font-medium text-slate-800 dark:text-slate-200">History</strong>{' '}
                     — recent SQL snapshots stored locally in your browser.
-                  </li>
-                  <li>
-                    <strong className="font-medium text-slate-800 dark:text-slate-200">Saved</strong>{' '}
-                    — cloud saved queries (sign-in, up to 10). Use <strong className="font-medium">Save query</strong> in
-                    the toolbar.
                   </li>
                 </ul>
               </section>

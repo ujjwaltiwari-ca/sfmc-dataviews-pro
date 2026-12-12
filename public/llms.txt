@@ -22,7 +22,7 @@ https://dataviews.pro/llms-full.txt
 - Browse and search all SFMC Data View schemas with field types and descriptions
 - Visual join-path discovery with BFS routing across related tables
 - SQL Sandbox with auto-generated JOINs, bridge tables, and copy-to-clipboard output
-- AI Copilot assistance for query design and schema exploration
+- 28 starter SQL templates and shareable workspace links — free, no sign-in
 
 ## Legal
 

@@ -20,7 +20,6 @@ async function main() {
     "default-src 'self'",
     'googletagmanager.com',
     "font-src 'self'",
-    'supabase.co',
     'google-analytics.com',
     'analytics.google.com',
     'www.google.com',
@@ -33,7 +32,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log('[ok] CSP includes Supabase, GA, Vercel Analytics, and self-hosted fonts');
+  console.log('[ok] CSP includes GA, Vercel Analytics, and self-hosted fonts');
 
   if (!hsts) {
     console.warn('[warn] Strict-Transport-Security header is missing (may appear after deploy).');

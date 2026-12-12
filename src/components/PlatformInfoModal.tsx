@@ -99,7 +99,7 @@ export function PlatformInfoModal({ isOpen, onClose }: PlatformInfoModalProps) {
           <ul className="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
             <li>33 system Data Views with known limitations and retention metadata</li>
             <li>SQL Sandbox — Pathfinder joins, safe defaults, 28 templates, query history</li>
-            <li>Saved queries for signed-in users (Supabase, up to 10 per account)</li>
+            <li>Free to use — no account or sign-in required</li>
             <li>16 practitioner SQL guides at /guides/ plus static reference at /views/</li>
           </ul>
 

@@ -10,7 +10,6 @@ import {
 } from 'react';
 import { Lock } from 'lucide-react';
 import { Analytics } from '@vercel/analytics/react';
-import { DeferredAuthProvider } from './context/DeferredAuthProvider';
 import { BRAND_NAME } from './constants/brand';
 import {
   canvasGridGapClassName,
@@ -38,16 +37,11 @@ import {
   type OnboardingIntent,
 } from './constants/onboardingIntents';
 import { hasSeenWhatsNew, recordAppVisit, shouldAutoOpenWhatsNew } from './content/changelog';
-import { useAuth } from './context/authContext.shared';
 
-const AiCopilot = lazy(() =>
-  import('./components/AiCopilot').then((module) => ({ default: module.AiCopilot })),
-);
 const SqlGenerator = lazy(() =>
   import('./components/SqlGenerator').then((module) => ({ default: module.SqlGenerator })),
 );
 import { CanvasHero } from './components/CanvasHero';
-import { CopilotFab } from './components/CopilotFab';
 import { CommandToolbar } from './components/CommandToolbar';
 import { DataViewCard } from './components/DataViewCard';
 import { FieldLookupResults } from './components/FieldLookupResults';
@@ -80,45 +74,17 @@ import {
   type WorkspaceSnapshot,
 } from './utils/workspacePersistence';
 import { extractTablesFromSql } from './utils/extractTablesFromSql';
-import { hasPersistedSupabaseSession } from './utils/supabaseSessionStorage';
 import {
   buildRelationHighlight,
   normalizeSearchQuery,
   tableMatchesSearch,
   type HoveredRelation,
 } from './utils/schemaExplorer';
-import type { SavedQuery } from './utils/savedQueriesApi';
 import { sfmcQueryTemplates } from './data/queryTemplates';
 
 type StagingGateStatus = 'loading' | 'disabled' | 'locked' | 'unlocked';
 
 const RELATION_LEAVE_DELAY_MS = 40;
-
-function AppCopilotFab({
-  isCopilotOpen,
-  onOpen,
-  showPulse,
-  bottomOffsetPx,
-}: {
-  isCopilotOpen: boolean;
-  onOpen: () => void;
-  showPulse: boolean;
-  bottomOffsetPx: number;
-}) {
-  const { user, dailyUsageCount, dailyLimit } = useAuth();
-
-  return (
-    <CopilotFab
-      isCopilotOpen={isCopilotOpen}
-      onOpen={onOpen}
-      usageCount={dailyUsageCount}
-      dailyLimit={dailyLimit}
-      isSignedIn={Boolean(user)}
-      showPulse={showPulse}
-      bottomOffsetPx={bottomOffsetPx}
-    />
-  );
-}
 
 function StagingBootScreen() {
   return (
@@ -296,9 +262,7 @@ function AppMain() {
   const [showDetails, setShowDetails] = useState(readShowDetailsPreference);
   const [canvasDensity, setCanvasDensity] = useState<CanvasDensity>(readCanvasDensityPreference);
   const [canvasViewMode, setCanvasViewMode] = useState<CanvasViewMode>(readCanvasViewModePreference);
-  const [isCopilotOpen, setIsCopilotOpen] = useState(false);
   const [buContext, setBuContext] = useState<BuContextMode>(readBuContextPreference);
-  const [authShellActive, setAuthShellActive] = useState(() => hasPersistedSupabaseSession());
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
   const [whatsNewUnseen, setWhatsNewUnseen] = useState(() => !hasSeenWhatsNew());
   const [onboardingDismissed, setOnboardingDismissed] = useState(() => isOnboardingDismissed());
@@ -308,36 +272,16 @@ function AppMain() {
   );
   const [sandboxDrawerHeight, setSandboxDrawerHeight] = useState(getDefaultSandboxHeight);
   const [templatesShortcutNonce, setTemplatesShortcutNonce] = useState(0);
-  const [copilotSqlActive, setCopilotSqlActive] = useState(() =>
+  const [preserveSandboxSql, setPreserveSandboxSql] = useState(() =>
     Boolean(initialSharedSql?.trim()),
   );
   const relationLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isFirstPersistRef = useRef(true);
 
-  const activateAuthShell = useCallback(() => {
-    setAuthShellActive(true);
-  }, []);
-
-  const handleToggleCopilot = useCallback(() => {
-    activateAuthShell();
-    setIsCopilotOpen((open) => !open);
-  }, [activateAuthShell]);
-
-  const handleCloseCopilot = useCallback(() => {
-    setIsCopilotOpen(false);
-  }, []);
-
   const handleBuContextChange = useCallback((mode: BuContextMode) => {
     setBuContext(mode);
     writeBuContextPreference(mode);
   }, []);
-
-  const handleApplyToSandbox = useCallback((sql: string) => {
-    setSandboxSql(sql.trim());
-    setShowSandbox(true);
-    setIsSandboxExpanded(true);
-    setCopilotSqlActive(true);
-  }, [setIsSandboxExpanded, setShowSandbox]);
 
   const handleOpenSqlTemplates = useCallback(() => {
     setShowSandbox(true);
@@ -458,7 +402,7 @@ function AppMain() {
     (slot: { tableNames: string[]; sql: string }) => {
       setSelectedTableNames(slot.tableNames);
       setSandboxSql(slot.sql);
-      setCopilotSqlActive(slot.sql.trim().length > 0);
+      setPreserveSandboxSql(slot.sql.trim().length > 0);
       if (slot.tableNames.length > 0) {
         setShowSandbox(true);
       }
@@ -487,7 +431,7 @@ function AppMain() {
   const handleApplyTemplateToWorkspace = useCallback(
     (sql: string) => {
       const tables = extractTablesFromSql(sql);
-      setCopilotSqlActive(true);
+      setPreserveSandboxSql(true);
       setSandboxSql(sql);
       if (tables.length > 0) {
         setSelectedTableNames(tables);
@@ -508,7 +452,7 @@ function AppMain() {
 
   const handleToggleTableSelection = useCallback(
     (tableName: string) => {
-      setCopilotSqlActive(false);
+      setPreserveSandboxSql(false);
       toggleTableSelection(tableName);
     },
     [toggleTableSelection],
@@ -620,7 +564,7 @@ function AppMain() {
       setSelectedTableNames(intent.tableNames);
       setActiveTemplateId(null);
       setSandboxSql(template.sql);
-      setCopilotSqlActive(true);
+      setPreserveSandboxSql(true);
       setShowSandbox(true);
       setIsSandboxExpanded(true);
       setSandboxEditorTab('live');
@@ -690,7 +634,7 @@ function AppMain() {
     resetWorkspace();
     setSearchQuery('');
     setSandboxSql('');
-    setCopilotSqlActive(false);
+    setPreserveSandboxSql(false);
     setHoveredRelation(null);
   }, [resetWorkspace]);
 
@@ -715,51 +659,11 @@ function AppMain() {
     }, RELATION_LEAVE_DELAY_MS);
   };
 
-  const handleSignInRequired = useCallback(() => {
-    activateAuthShell();
-    setIsCopilotOpen(true);
-  }, [activateAuthShell]);
-
-  const handleRestoreSavedQuery = useCallback(
-    (query: SavedQuery) => {
-      setActiveSegment(query.segment);
-      setSelectedTableNames(query.tableSelection);
-      setSandboxSql(query.sqlText);
-      setShowSandbox(true);
-      setIsSandboxExpanded(true);
-      setCopilotSqlActive(true);
-      setActiveTemplateId(null);
-      setSandboxEditorTab('live');
-      if (query.filterState?.sandboxPreferences) {
-        updateSandboxPreferences(query.filterState.sandboxPreferences);
-      }
-      if (query.filterState?.buContext) {
-        handleBuContextChange(query.filterState.buContext);
-      }
-    },
-    [
-      handleBuContextChange,
-      setActiveSegment,
-      setActiveTemplateId,
-      setIsSandboxExpanded,
-      setSandboxEditorTab,
-      setSelectedTableNames,
-      setShowSandbox,
-      updateSandboxPreferences,
-    ],
-  );
-
   return (
-    <DeferredAuthProvider active={authShellActive}>
+    <>
       <div className="canvas-gradient flex h-screen w-screen flex-col overflow-hidden text-slate-900 transition-colors duration-300 ease-in-out dark:text-slate-100">
       <div className="sticky top-0 z-50 shrink-0">
-        <Header
-          onToggleCopilot={handleToggleCopilot}
-          isCopilotOpen={isCopilotOpen}
-          onSignInRequired={handleSignInRequired}
-          onOpenSqlTemplates={handleOpenSqlTemplates}
-          onCloseCopilot={handleCloseCopilot}
-        />
+        <Header onOpenSqlTemplates={handleOpenSqlTemplates} />
         <CommandToolbar
           activeSegment={activeSegment}
           onSegmentChange={handleSegmentChange}
@@ -868,16 +772,12 @@ function AppMain() {
           onSandboxPreferencesChange={updateSandboxPreferences}
           activeTemplateId={activeTemplateId}
           onActiveTemplateIdChange={setActiveTemplateId}
-          preserveSql={copilotSqlActive}
+          preserveSql={preserveSandboxSql}
           editorTab={sandboxEditorTab}
           onEditorTabChange={setSandboxEditorTab}
           templatesShortcutNonce={templatesShortcutNonce}
           onSandboxHeightChange={setSandboxDrawerHeight}
           enterpriseBuMode={enterpriseBuActive}
-          segment={activeSegment}
-          buContext={buContext}
-          onSignInRequired={handleSignInRequired}
-          onRestoreSavedQuery={handleRestoreSavedQuery}
           querySlotIndex={querySlots.activeIndex}
           querySlotLabels={querySlots.slots.map((slot) => slot.label)}
           onQuerySlotChange={querySlots.switchSlot}
@@ -885,26 +785,6 @@ function AppMain() {
           onApplyTemplateToWorkspace={handleApplyTemplateToWorkspace}
         />
       </Suspense>
-
-      {isCopilotOpen ? (
-        <Suspense fallback={null}>
-          <AiCopilot
-            isOpen={isCopilotOpen}
-            onClose={handleCloseCopilot}
-            onApplyToSandbox={handleApplyToSandbox}
-            activeTables={selectedTableNames}
-            currentQueryText={sandboxSql}
-            enterpriseBuMode={enterpriseBuActive}
-          />
-        </Suspense>
-      ) : null}
-
-      <AppCopilotFab
-        isCopilotOpen={isCopilotOpen}
-        onOpen={handleToggleCopilot}
-        showPulse={showOnboarding}
-        bottomOffsetPx={canvasBottomPaddingPx}
-      />
 
       <WhatsNewModal
         isOpen={isWhatsNewOpen}
@@ -915,7 +795,7 @@ function AppMain() {
       />
 
       </div>
-    </DeferredAuthProvider>
+    </>
   );
 }
 
