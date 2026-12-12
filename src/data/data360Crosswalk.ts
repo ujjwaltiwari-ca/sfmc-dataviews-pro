@@ -46,6 +46,10 @@ export interface CrosswalkEntry {
 export const DATA360_REVIEWED = 'December 2026';
 export const DATA360_REVIEWED_ISO = '2026-12-12';
 
+/** What was checked against a live org, and what wasn't. */
+export const DATA360_VERIFICATION =
+  'Object and field API names on this page were checked in a live Marketing Cloud Next org on 12 December 2026. That org has no Marketing Cloud Engagement connector, so the starter bundle mappings and action values come from Salesforce documentation only.';
+
 export const CROSSWALK_STATUS_LABEL: Record<CrosswalkStatus, string> = {
   bundle: 'Mapped by starter bundle',
   partial: 'Partly mapped',
@@ -167,7 +171,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     filter: "Engagement Channel Action = 'Click' (CLICK in the Marketing on Core model).",
     fields: EMAIL_EVENT_FIELDS,
     gaps: [
-      'URL, LinkName and LinkContent are not in the published bundle mapping. The DMO has a Link URL field (ssot__LinkURL__c) you can map yourself.',
+      'URL, LinkName and LinkContent are not in the published bundle mapping. The DMO has Link URL (ssot__LinkURL__c), Link Name (ssot__LinkName__c) and Resolved URL (ssot__ResolvedURL__c) fields you can map them to.',
       'IsUnique needs a manual mapping, as for opens.',
     ],
     exampleSql: emailEventSql('Click'),
@@ -188,7 +192,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
       },
     ],
     gaps: [
-      'SMTPCode, SMTPBounceReason and BounceSubcategory are not in the published mapping. Keep an MCE export or add custom mappings for deliverability work.',
+      'SMTPCode, SMTPBounceReason and BounceSubcategory are not in the published mapping. The DMO itself has Email Bounce Type, Bounce Reason Text and Is False Bounce fields that custom mappings can fill.',
     ],
   },
   {
@@ -211,7 +215,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     streams: ['SFMC Email Engagement Complaint'],
     filter: "Engagement Channel Action = 'Complaint' (COMPLAINT in the Marketing on Core model).",
     fields: EMAIL_EVENT_FIELDS,
-    gaps: ['Domain is not in the published mapping. Add it as a custom mapping if you track complaints by mailbox provider.'],
+    gaps: ['Domain is not in the published mapping. Add it as a custom mapping if you track complaints by mailbox provider. The DMO also has a Complaint Source Name field.'],
   },
   {
     view: '_Job',
@@ -257,7 +261,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     view: '_Journey',
     status: 'bundle',
     summary: 'Marketing Journey',
-    dmos: [{ label: 'Marketing Journey' }],
+    dmos: [{ label: 'Marketing Journey', apiName: 'ssot__MarketingJourney__dlm' }],
     streams: ['SFMC Journey'],
     fields: [
       { mce: 'VersionID', d360: 'Id (one row per journey version)' },
@@ -266,7 +270,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
       { mce: 'VersionNumber', d360: 'Version Number' },
     ],
     notes: [
-      'The object API name differs between data model versions (classic vs Marketing on Core). Look it up in Data Model before writing SQL.',
+      'Salesforce documents a second Marketing Journey object (std__MarketingJourneyDmo__dlm) for the newer data model. Check which one your org populates before writing SQL.',
     ],
   },
   {
@@ -328,7 +332,10 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     view: '_PushAddress',
     status: 'bundle',
     summary: 'Contact Point App and Device',
-    dmos: [{ label: 'Contact Point App' }, { label: 'Device' }],
+    dmos: [
+      { label: 'Contact Point App', apiName: 'ssot__ContactPointApp__dlm' },
+      { label: 'Device', apiName: 'ssot__Device__dlm' },
+    ],
     streams: ['SFMC Contact Point App'],
     fields: [
       { mce: 'DeviceID', d360: 'Device: Device ID' },

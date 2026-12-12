@@ -6,6 +6,7 @@ import {
   CROSSWALK_STATUS_LABEL,
   DATA360_REVIEWED,
   DATA360_SOURCES,
+  DATA360_VERIFICATION,
   getCrosswalk,
   type CrosswalkEntry,
 } from '../data/data360Crosswalk.js';
@@ -104,7 +105,7 @@ function renderData360Page(tables: DataViewTable[]): string {
         where each of the ${tables.length} data views on ${escapeHtml(BRAND_NAME)} lands, what the
         Marketing Cloud Engagement starter bundle maps for you, and what you will have to rebuild.
       </p>
-      <p class="muted" style="font-size:0.82rem">Reviewed ${escapeHtml(DATA360_REVIEWED)} against Salesforce's published mappings. Validate in your org before production use.</p>
+      <p class="muted" style="font-size:0.82rem">Reviewed ${escapeHtml(DATA360_REVIEWED)} against Salesforce's published mappings. ${escapeHtml(DATA360_VERIFICATION)} Validate in your org before production use.</p>
       <div class="actions">
         ${primaryCta('/')}
         <a class="btn btn-secondary" href="/views/">Data view reference</a>
