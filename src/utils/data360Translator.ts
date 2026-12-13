@@ -291,6 +291,11 @@ const UNMAPPED_COLUMN_ADVICE: Record<string, string> = {
   SMTPCode: 'SMTP codes are not in the published mapping. Bounce Reason Text can carry the reason with a custom mapping.',
 };
 
+function adviceFor(column: string): string {
+  const key = Object.keys(UNMAPPED_COLUMN_ADVICE).find((name) => name.toLowerCase() === column.toLowerCase());
+  return key ? UNMAPPED_COLUMN_ADVICE[key] : 'no known Data 360 field. Map it in your data stream or remove it.';
+}
+
 /** Views with no Data 360 object; the translator keeps them and says why. */
 const NO_EQUIVALENT: Record<string, string> = {
   _ListSubscribers: 'Lists become segments in Data 360. Rebuild list membership as a segment.',
@@ -513,6 +518,19 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
     },
   );
 
+  const dataExtensions = new Set<string>();
+  for (const m of sql.matchAll(/\b(?:FROM|JOIN)\s+("[^"]+"|(?!ssot__)[A-Za-z][\w.]*)/gi)) {
+    const name = m[1].replace(/"/g, '');
+    if (!/^ssot__/i.test(name) && !/^(SELECT|LATERAL|UNNEST)$/i.test(name)) dataExtensions.add(name);
+  }
+  for (const name of dataExtensions) {
+    pushNote(
+      notes,
+      'check',
+      `${name} looks like a data extension. Data extensions don't exist in Data 360: bring it in as a data stream, map it to a data model object, and use that object's API name here.`,
+    );
+  }
+
   const isEmpty = tables.length === 0;
   if (isEmpty) {
     return {
@@ -571,7 +589,7 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
       pushNote(
         notes,
         'check',
-        `${aliasToView.get(alias.toLowerCase())}.${column}: ${UNMAPPED_COLUMN_ADVICE[column] ?? 'no known Data 360 field. Map it in your data stream or remove it.'}`,
+        `${aliasToView.get(alias.toLowerCase())}.${column}: ${adviceFor(column)}`,
       );
       return `${alias}.${column} /* no Data 360 field */`;
     }
@@ -606,7 +624,7 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
         pushNote(
           notes,
           'check',
-          `${only.view}.${field.name}: ${UNMAPPED_COLUMN_ADVICE[field.name] ?? 'no known Data 360 field. Map it in your data stream or remove it.'}`,
+          `${only.view}.${field.name}: ${adviceFor(field.name)}`,
         );
         return `${match} /* no Data 360 field */`;
       });
@@ -624,7 +642,7 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
       });
       continue;
     }
-    const fromMatch = new RegExp(`\\bFROM\\s+${table.dmo}\\s+${table.alias}\\b`).exec(sql);
+    const fromMatch = new RegExp(`\\bFROM\\s+${table.dmo}\\s+${table.alias}\\b`, 'i').exec(sql);
     if (fromMatch) {
       sql = insertWherePredicate(sql, fromMatch.index + fromMatch[0].length, table.actionFilter);
     }

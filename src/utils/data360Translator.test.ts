@@ -50,3 +50,14 @@ describe('translateMceSqlToData360', () => {
     expect(translateMceSqlToData360('SELECT 1').isEmpty).toBe(true);
   });
 });
+
+describe('translator edge cases', () => {
+  it('handles lower-case SQL and flags data extensions', () => {
+    const r = translateMceSqlToData360(
+      'select c.subscriberkey from _click c join [My DE] d on d.SubscriberKey = c.SubscriberKey where c.isunique = 1',
+    );
+    expect(r.sql).toContain("c.ssot__EngagementChannelActionId__c = 'CLICK'");
+    expect(r.notes.some((n) => n.text.startsWith('My DE looks like a data extension'))).toBe(true);
+    expect(r.notes.some((n) => n.text.includes('ROW_NUMBER'))).toBe(true);
+  });
+});
