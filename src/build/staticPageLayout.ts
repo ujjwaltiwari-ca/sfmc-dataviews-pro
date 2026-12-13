@@ -35,9 +35,10 @@ export function mergePageJsonLd(
   const pageNode = { ...pageLd };
   delete pageNode['@context'];
 
+  const pageNodes = Array.isArray(pageNode['@graph']) ? (pageNode['@graph'] as unknown[]) : [pageNode];
   return {
     '@context': context,
-    '@graph': [pageNode, breadcrumbLd],
+    '@graph': [...pageNodes, breadcrumbLd],
   };
 }
 

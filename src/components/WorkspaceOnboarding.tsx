@@ -1,6 +1,7 @@
 import { ArrowRightLeft, GitBranch, Mail, UserSearch, X } from 'lucide-react';
 import { track } from '../utils/analytics';
 import { openData360Translator } from '../utils/translatorEvents';
+import { TrustLine } from './TrustLine';
 import {
   ONBOARDING_INTENTS,
   type OnboardingIntent,
@@ -33,6 +34,7 @@ export function WorkspaceOnboarding({ onSelectIntent, onDismiss }: WorkspaceOnbo
             Pick a starting point — we&apos;ll open the right tables and a starter template in the
             SQL workspace.
           </p>
+          <TrustLine className="mt-2" />
         </div>
         <button
           type="button"

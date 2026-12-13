@@ -70,7 +70,7 @@ export function renderData360Section(table: DataViewTable): string {
       ${entry.gaps?.length ? `<h3>What doesn't carry over</h3>${list(entry.gaps)}` : ''}
       ${entry.notes?.length ? `<h3>Worth knowing</h3>${list(entry.notes)}` : ''}
       ${entry.exampleSql ? `<h3>Data 360 SQL sketch</h3><pre><code>${escapeHtml(entry.exampleSql)}</code></pre>` : ''}
-      <p class="muted" style="font-size:0.82rem">Based on Salesforce's published starter bundle mappings, reviewed ${escapeHtml(DATA360_REVIEWED)}. Bundle versions differ, so check field and value names in your org. <a href="${DATA360_PAGE_PATH}" data-track="d360_crosswalk_link">Every data view in Data 360 →</a></p>
+      <p class="muted" style="font-size:0.82rem">Based on Salesforce's published starter bundle mappings, reviewed ${escapeHtml(DATA360_REVIEWED)}. Bundle versions differ, so check field and value names in your org. <a href="${DATA360_PAGE_PATH}" data-track="d360_crosswalk_link">Every data view in Data 360 →</a> · <a href="/mce-to-data-360/">Translate MCE SQL to Data 360 →</a></p>
     </section>`;
 }
 
@@ -109,6 +109,7 @@ function renderData360Page(tables: DataViewTable[]): string {
       <p class="muted" style="font-size:0.82rem">Reviewed ${escapeHtml(DATA360_REVIEWED)} against Salesforce's published mappings. ${escapeHtml(DATA360_VERIFICATION)} Validate in your org before production use.</p>
       <div class="actions">
         <a class="btn btn-primary" href="/?tr=1" data-track="d360_translator_open" data-from="crosswalk">Translate your MCE SQL to Data 360</a>
+        <a class="btn btn-secondary" href="/mce-to-data-360/">How the translator works</a>
         <a class="btn btn-secondary" href="/">Open the workspace</a>
         <a class="btn btn-secondary" href="/views/">Data view reference</a>
       </div>

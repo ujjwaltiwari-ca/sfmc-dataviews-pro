@@ -227,7 +227,11 @@ export function Data360TranslatorModal({ isOpen, initialSql, sandboxSql, onClose
               <a href="/data-360/" className="font-medium text-violet-700 underline dark:text-violet-300">
                 the crosswalk
               </a>{' '}
-              for every data view.
+              for every data view, or{' '}
+              <a href="/mce-to-data-360/" className="font-medium text-violet-700 underline dark:text-violet-300">
+                worked examples
+              </a>
+              .
             </p>
           </div>
         </div>

@@ -19,7 +19,7 @@ https://dataviews.pro/llms-full.txt
 
 ## Key capabilities
 
-- MCE to Data 360 SQL translator: paste Marketing Cloud Engagement SQL and get a Data 360 SQL sketch with a list of what was mapped, dropped and needs checking — https://dataviews.pro/?tr=1
+- MCE to Data 360 SQL translator: paste Marketing Cloud Engagement SQL and get a Data 360 SQL sketch with a list of what was mapped, dropped and needs checking — https://dataviews.pro/mce-to-data-360/
 - Data 360 crosswalk: where every SFMC data view lands in Data 360 / Marketing Cloud Next (DMO, starter bundle stream, field mappings, gaps, Data 360 SQL) — https://dataviews.pro/data-360/
 - Browse and search all SFMC Data View schemas with field types and descriptions
 - Visual join-path discovery with BFS routing across related tables

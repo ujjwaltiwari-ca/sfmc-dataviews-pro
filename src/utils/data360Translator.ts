@@ -518,18 +518,21 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
     },
   );
 
-  const dataExtensions = new Set<string>();
-  for (const m of sql.matchAll(/\b(?:FROM|JOIN)\s+("[^"]+"|(?!ssot__)[A-Za-z][\w.]*)/gi)) {
-    const name = m[1].replace(/"/g, '');
-    if (!/^ssot__/i.test(name) && !/^(SELECT|LATERAL|UNNEST)$/i.test(name)) dataExtensions.add(name);
-  }
-  for (const name of dataExtensions) {
-    pushNote(
-      notes,
-      'check',
-      `${name} looks like a data extension. Data extensions don't exist in Data 360: bring it in as a data stream, map it to a data model object, and use that object's API name here.`,
-    );
-  }
+  // Data extensions become custom data model objects once they are ingested.
+  sql = sql.replace(
+    /\b(FROM|JOIN)(\s+)("[^"]+"|(?!ssot__)[A-Za-z][\w.]*)/gi,
+    (match, keyword: string, gap: string, raw: string) => {
+      const name = raw.replace(/"/g, '');
+      if (/^ssot__/i.test(name) || /^(SELECT|LATERAL|UNNEST)$/i.test(name) || /__dlm$/i.test(name)) return match;
+      const apiName = `${name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}__dlm`;
+      pushNote(
+        notes,
+        'check',
+        `${name} looks like a data extension. Bring it into Data 360 as a data stream and map it to a data model object; ${apiName} is a placeholder for that object's API name, and its field names will end in __c.`,
+      );
+      return `${keyword}${gap}${apiName}`;
+    },
+  );
 
   const isEmpty = tables.length === 0;
   if (isEmpty) {
@@ -673,14 +676,75 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
   });
   sql = rewriteCalls(sql, 'ISNULL', (args) => (args.length === 2 ? `COALESCE(${args[0]}, ${args[1]})` : null));
   sql = sql.replace(/\bLEN\s*\(/gi, 'LENGTH(');
-  if (/\bDATEDIFF\s*\(/i.test(sql)) {
-    pushNote(notes, 'check', 'DATEDIFF is T-SQL. Rewrite it as a date subtraction or your Data 360 query engine’s date difference function.');
+  sql = rewriteCalls(sql, 'DATEDIFF', (args) => {
+    if (args.length !== 3) return null;
+    const unit = INTERVAL_UNITS[args[0].toLowerCase()];
+    const [, from, to] = args;
+    pushNote(notes, 'mapped', 'DATEDIFF became date arithmetic, which Data 360 SQL supports.');
+    switch (unit) {
+      case 'DAY':
+        return `(CAST(${to} AS DATE) - CAST(${from} AS DATE))`;
+      case 'WEEK':
+        return `((CAST(${to} AS DATE) - CAST(${from} AS DATE)) / 7)`;
+      case 'HOUR':
+        return `FLOOR(EXTRACT(EPOCH FROM (${to} - ${from})) / 3600)`;
+      case 'MINUTE':
+        return `FLOOR(EXTRACT(EPOCH FROM (${to} - ${from})) / 60)`;
+      case 'SECOND':
+        return `FLOOR(EXTRACT(EPOCH FROM (${to} - ${from})))`;
+      case 'MONTH':
+        return `((EXTRACT(YEAR FROM ${to}) - EXTRACT(YEAR FROM ${from})) * 12 + EXTRACT(MONTH FROM ${to}) - EXTRACT(MONTH FROM ${from}))`;
+      case 'YEAR':
+        return `(EXTRACT(YEAR FROM ${to}) - EXTRACT(YEAR FROM ${from}))`;
+      default:
+        pushNote(notes, 'check', `Rewrite DATEDIFF(${args.join(', ')}) by hand with date arithmetic.`);
+        return null;
+    }
+  });
+  const DATE_PARTS: Record<string, string> = {
+    year: 'YEAR', yy: 'YEAR', yyyy: 'YEAR', month: 'MONTH', mm: 'MONTH', m: 'MONTH', day: 'DAY', dd: 'DAY', d: 'DAY',
+    hour: 'HOUR', hh: 'HOUR', minute: 'MINUTE', mi: 'MINUTE', n: 'MINUTE', week: 'WEEK', wk: 'WEEK', ww: 'WEEK',
+    weekday: 'DOW', dw: 'DOW', quarter: 'QUARTER', qq: 'QUARTER', q: 'QUARTER', dayofyear: 'DOY', dy: 'DOY',
+  };
+  sql = rewriteCalls(sql, 'DATEPART', (args) => {
+    const part = DATE_PARTS[args[0]?.toLowerCase() ?? ''];
+    if (args.length !== 2 || !part) return null;
+    if (part === 'DOW') pushNote(notes, 'check', 'DATEPART(weekday) counts from 1 = Sunday; EXTRACT(DOW) counts from 0 = Sunday.');
+    return `EXTRACT(${part} FROM ${args[1]})`;
+  });
+  for (const [fn, part] of [['YEAR', 'YEAR'], ['MONTH', 'MONTH'], ['DAY', 'DAY']] as const) {
+    sql = rewriteCalls(sql, fn, (args) => (args.length === 1 ? `EXTRACT(${part} FROM ${args[0]})` : null));
   }
-  if (/\bCONVERT\s*\(/i.test(sql)) {
-    pushNote(notes, 'check', 'CONVERT is T-SQL. Use CAST(value AS type) instead.');
-  }
-  if (/\bIIF\s*\(/i.test(sql)) {
-    pushNote(notes, 'check', 'IIF is T-SQL. Use CASE WHEN ... THEN ... ELSE ... END instead.');
+  sql = rewriteCalls(sql, 'CONVERT', (args) => {
+    if (args.length < 2) return null;
+    const [type, value, style] = args;
+    if (style && /^(?:VAR)?CHAR/i.test(type)) {
+      const formats: Record<string, string> = {
+        '23': 'YYYY-MM-DD',
+        '120': 'YYYY-MM-DD HH24:MI:SS',
+        '121': 'YYYY-MM-DD HH24:MI:SS.MS',
+        '101': 'MM/DD/YYYY',
+        '103': 'DD/MM/YYYY',
+        '112': 'YYYYMMDD',
+      };
+      const format = formats[style.trim()];
+      if (format) {
+        pushNote(notes, 'mapped', 'CONVERT with a date style became TO_CHAR.');
+        return `TO_CHAR(${value}, '${format}')`;
+      }
+      pushNote(notes, 'check', `CONVERT style ${style} has no automatic rewrite. Use TO_CHAR with the format you need.`);
+    }
+    pushNote(notes, 'mapped', 'CONVERT became CAST.');
+    return `CAST(${value} AS ${type})`;
+  });
+  sql = rewriteCalls(sql, 'IIF', (args) =>
+    args.length === 3 ? `CASE WHEN ${args[0]} THEN ${args[1]} ELSE ${args[2]} END` : null,
+  );
+  sql = rewriteCalls(sql, 'CHARINDEX', (args) =>
+    args.length === 2 ? `POSITION(${args[0]} IN ${args[1]})` : null,
+  );
+  if (/'[^']*'\s*\+|\+\s*'/.test(unmask(sql, saved))) {
+    pushNote(notes, 'check', "Text joined with + needs || in Data 360 SQL (for example first || ' ' || last).");
   }
 
   // TOP n → LIMIT n on the outer query.

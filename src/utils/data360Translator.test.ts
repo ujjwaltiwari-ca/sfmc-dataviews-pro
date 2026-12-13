@@ -58,6 +58,22 @@ describe('translator edge cases', () => {
     );
     expect(r.sql).toContain("c.ssot__EngagementChannelActionId__c = 'CLICK'");
     expect(r.notes.some((n) => n.text.startsWith('My DE looks like a data extension'))).toBe(true);
+    expect(r.sql).toMatch(/join My_DE__dlm d/i);
     expect(r.notes.some((n) => n.text.includes('ROW_NUMBER'))).toBe(true);
+  });
+});
+
+describe('T-SQL function rewrites (checked in a live MC Next org)', () => {
+  it('rewrites DATEDIFF, DATEPART, CONVERT, IIF and CHARINDEX', () => {
+    const { sql } = translateMceSqlToData360(
+      "SELECT DATEDIFF(day, s.EventDate, GETDATE()) AS d, DATEDIFF(hour, s.EventDate, GETDATE()) AS h, DATEPART(month, s.EventDate) AS m, CONVERT(VARCHAR(10), s.EventDate, 23) AS t, CONVERT(INT, '5') AS i, IIF(s.EventDate > GETDATE(), 1, 0) AS f, CHARINDEX('@', s.SubscriberKey) AS p FROM _Sent s",
+    );
+    expect(sql).toContain('(CAST(CURRENT_TIMESTAMP AS DATE) - CAST(s.ssot__EngagementDateTm__c AS DATE)) AS d');
+    expect(sql).toContain('FLOOR(EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - s.ssot__EngagementDateTm__c)) / 3600) AS h');
+    expect(sql).toContain('EXTRACT(MONTH FROM s.ssot__EngagementDateTm__c) AS m');
+    expect(sql).toContain("TO_CHAR(s.ssot__EngagementDateTm__c, 'YYYY-MM-DD') AS t");
+    expect(sql).toContain("CAST('5' AS INT) AS i");
+    expect(sql).toContain('CASE WHEN s.ssot__EngagementDateTm__c > CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS f');
+    expect(sql).toContain("POSITION('@' IN s.ssot__IndividualId__c) AS p");
   });
 });

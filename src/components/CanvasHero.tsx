@@ -1,6 +1,7 @@
 import { ArrowRightLeft, Sparkles } from 'lucide-react';
 import { track } from '../utils/analytics';
 import { openData360Translator } from '../utils/translatorEvents';
+import { TrustLine } from './TrustLine';
 
 type CanvasHeroProps = {
   onStartWithSent?: () => void;
@@ -77,6 +78,7 @@ export function CanvasHero({ onStartWithSent, onFocusSearch }: CanvasHeroProps) 
           </button>
         </div>
       </div>
+      <TrustLine className="sm:col-span-2" />
     </section>
   );
 }

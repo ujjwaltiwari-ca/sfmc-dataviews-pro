@@ -230,7 +230,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
   {
     view: '_Job',
     status: 'bundle',
-    summary: 'Email Publication (the send) and Email Template (the email)',
+    summary: 'Bulk Email Message in MC Next (Email Publication with the MCE connector)',
     dmos: [
       { label: 'Email Publication', apiName: 'ssot__EmailPublication__dlm' },
       { label: 'Email Template', apiName: 'ssot__EmailTemplate__dlm' },
