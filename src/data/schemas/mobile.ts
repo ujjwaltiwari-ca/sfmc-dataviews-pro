@@ -87,7 +87,7 @@ export const mobileDataViews: DataViewTable[] = [
   {
     name: '_SMSSubscriptionLog',
     description:
-      'MobileConnect keyword subscription history per mobile number. Replaces legacy _MobileSubscription. Retention beyond six months.',
+      'MobileConnect keyword subscription history per mobile number. Newer than _MobileSubscription. Retention beyond six months.',
     category: 'Mobile',
     fields: [
       field('LogDate', 'Date', 'Date the subscription event was logged.', { isNullable: true }),
@@ -155,6 +155,66 @@ export const mobileDataViews: DataViewTable[] = [
       field('_LastName', 'Text', 'Last name.', { length: 100, isNullable: true }),
       field('_UTCOffset', 'Number', 'Hours offset from UTC.', { isNullable: true }),
       field('_IsHonorDST', 'Boolean', 'Whether the timezone observes DST.', { isNullable: true }),
+    ],
+  },
+  {
+    name: '_MobileSubscription',
+    description:
+      'MobileConnect keyword subscriptions per mobile number from the contact model (opt-in and opt-out state, dates and source). Older than _SMSSubscriptionLog but still queryable. Column names start with an underscore.',
+    category: 'Mobile',
+    fields: [
+      field('_MobileNumber', 'Text', 'Mobile number with country dial code, no + prefix.', {
+        length: 15,
+        isPrimaryKey: true,
+        relatesTo: [
+          rel('_MobileAddress', '_MobileNumber'),
+          rel('_SMSMessageTracking', 'Mobile'),
+          rel('_SMSSubscriptionLog', 'MobileNumber'),
+        ],
+      }),
+      field('_SubscriptionDefinitionID', 'Text', 'Keyword GUID the number is subscribed to.', {
+        length: 36,
+        isPrimaryKey: true,
+      }),
+      field('_OptOutStatusID', 'Number', 'Opt-out status code.', { isNullable: true }),
+      field('_OptOutMethodID', 'Number', 'How the number opted out.', { isNullable: true }),
+      field('_OptOutDate', 'Date', 'When the number opted out.', { isNullable: true }),
+      field('_OptInStatusID', 'Number', 'Opt-in status code.', { isNullable: true }),
+      field('_OptInMethodID', 'Number', 'How the number opted in.', { isNullable: true }),
+      field('_OptInDate', 'Date', 'When the number opted in.', { isNullable: true }),
+      field('_Source', 'Number', 'Subscription source code.', { isNullable: true }),
+      field('_SourceObjectId', 'Text', 'ID of the source object that created the record.', { isNullable: true }),
+      field('_CreatedDate', 'Date', 'When the record was created.'),
+      field('_CreatedBy', 'Number', 'User or process that created the record.', { isNullable: true }),
+      field('_ModifiedDate', 'Date', 'When the record was last updated.', { isNullable: true }),
+      field('_ModifiedBy', 'Number', 'User or process that last updated the record.', { isNullable: true }),
+    ],
+  },
+  {
+    name: '_ChatMessagingSubscription',
+    description:
+      'Chat messaging (WhatsApp and other chat channels) subscriptions per mobile number and channel: opt-in and opt-out state, dates and source. Column names start with an underscore.',
+    category: 'Mobile',
+    fields: [
+      field('_MobileNumber', 'Text', 'Mobile number with country dial code, no + prefix.', {
+        length: 15,
+        isPrimaryKey: true,
+        relatesTo: [rel('_MobileAddress', '_MobileNumber'), rel('_MobileSubscription', '_MobileNumber')],
+      }),
+      field('_ChannelId', 'Text', 'Chat channel the subscription belongs to.', { isPrimaryKey: true }),
+      field('_ChannelType', 'Text', 'Channel type (for example WhatsApp).', { isNullable: true }),
+      field('_OptOutStatusID', 'Number', 'Opt-out status code.', { isNullable: true }),
+      field('_OptOutMethodID', 'Number', 'How the number opted out.', { isNullable: true }),
+      field('_OptOutDate', 'Date', 'When the number opted out.', { isNullable: true }),
+      field('_OptinStatusID', 'Number', 'Opt-in status code. Note the lower-case i in Optin.', { isNullable: true }),
+      field('_OptinMethodID', 'Number', 'How the number opted in.', { isNullable: true }),
+      field('_OptinDate', 'Date', 'When the number opted in.', { isNullable: true }),
+      field('_Source', 'Number', 'Subscription source code.', { isNullable: true }),
+      field('_SourceObjectId', 'Text', 'ID of the source object that created the record.', { isNullable: true }),
+      field('_CreatedDate', 'Date', 'When the record was created.'),
+      field('_CreatedBy', 'Number', 'User or process that created the record.', { isNullable: true }),
+      field('_ModifiedDate', 'Date', 'When the record was last updated.', { isNullable: true }),
+      field('_ModifiedBy', 'Number', 'User or process that last updated the record.', { isNullable: true }),
     ],
   },
 ];

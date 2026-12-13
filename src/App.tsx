@@ -48,6 +48,8 @@ import { SchemaGraph } from './components/SchemaGraph';
 import { SiteFooter } from './components/SiteFooter';
 import { SessionRestoredBanner } from './components/SessionRestoredBanner';
 import { WhatsNewModal } from './components/WhatsNewModal';
+import { Data360TranslatorModal } from './components/Data360TranslatorModal';
+import { OPEN_TRANSLATOR_EVENT, type OpenTranslatorDetail } from './utils/translatorEvents';
 import { WorkspaceOnboarding } from './components/WorkspaceOnboarding';
 import type { DataViewField } from './data/sfmcSchema';
 import { dedupeTablesByName, getTablesForSegment, type ViewSegmentId } from './data/viewSegments';
@@ -126,6 +128,11 @@ function AppMain() {
   const [canvasViewMode, setCanvasViewMode] = useState<CanvasViewMode>(readCanvasViewModePreference);
   const [buContext, setBuContext] = useState<BuContextMode>(readBuContextPreference);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
+  const [translator, setTranslator] = useState<{ open: boolean; seed: string; key: number }>(() => ({
+    open: typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tr') === '1',
+    seed: '',
+    key: 0,
+  }));
   const [whatsNewUnseen, setWhatsNewUnseen] = useState(() => !hasSeenWhatsNew());
   const [onboardingDismissed, setOnboardingDismissed] = useState(() => isOnboardingDismissed());
   const [sessionRestoredDismissed, setSessionRestoredDismissed] = useState(false);
@@ -138,6 +145,24 @@ function AppMain() {
     Boolean(initialSharedSql?.trim()),
   );
   const relationLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const handleOpenTranslator = (event: Event) => {
+      const detail = (event as CustomEvent<OpenTranslatorDetail>).detail ?? {};
+      setTranslator((current) => ({ open: true, seed: detail.sql ?? '', key: current.key + 1 }));
+    };
+    window.addEventListener(OPEN_TRANSLATOR_EVENT, handleOpenTranslator);
+    return () => window.removeEventListener(OPEN_TRANSLATOR_EVENT, handleOpenTranslator);
+  }, []);
+
+  const closeTranslator = useCallback(() => {
+    setTranslator((current) => ({ ...current, open: false }));
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('tr')) {
+      url.searchParams.delete('tr');
+      window.history.replaceState(window.history.state, '', url.toString());
+    }
+  }, []);
   const isFirstPersistRef = useRef(true);
 
   const handleBuContextChange = useCallback((mode: BuContextMode) => {
@@ -648,6 +673,14 @@ function AppMain() {
           onApplyTemplateToWorkspace={handleApplyTemplateToWorkspace}
         />
       </Suspense>
+
+      <Data360TranslatorModal
+        key={translator.key}
+        isOpen={translator.open}
+        initialSql={translator.seed}
+        sandboxSql={sandboxSql}
+        onClose={closeTranslator}
+      />
 
       <WhatsNewModal
         isOpen={isWhatsNewOpen}

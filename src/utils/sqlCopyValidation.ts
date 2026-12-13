@@ -97,7 +97,7 @@ export function assessSqlCopyReadiness(input: {
     status: needsTestFilter ? (testOk ? 'pass' : 'warn') : 'na',
     detail:
       needsTestFilter && !testOk
-        ? 'Enable “Exclude test sends” or join _Job and filter Category != \'Test Send Emails\''
+        ? 'Enable “Exclude test sends” or join _Job and filter ISNULL(Category, \'\') != \'Test Send Emails\''
         : undefined,
   });
 

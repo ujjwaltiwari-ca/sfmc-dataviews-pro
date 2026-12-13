@@ -1,5 +1,6 @@
-import { GitBranch, Mail, UserSearch, X } from 'lucide-react';
+import { ArrowRightLeft, GitBranch, Mail, UserSearch, X } from 'lucide-react';
 import { track } from '../utils/analytics';
+import { openData360Translator } from '../utils/translatorEvents';
 import {
   ONBOARDING_INTENTS,
   type OnboardingIntent,
@@ -66,16 +67,35 @@ export function WorkspaceOnboarding({ onSelectIntent, onDismiss }: WorkspaceOnbo
           );
         })}
       </div>
-      <p className="mt-4 text-xs text-slate-600 dark:text-slate-400">
-        Planning a move to MC Next?{' '}
-        <a
-          href="/data-360/"
-          onClick={() => track('d360_crosswalk_link', { from: 'onboarding' })}
-          className="font-semibold text-violet-700 hover:underline dark:text-violet-300"
-        >
-          See where every data view lands in Data 360 →
-        </a>
-      </p>
+      <div className="mt-4 flex flex-col gap-3 rounded-lg border border-violet-200/80 bg-gradient-to-r from-violet-50 to-white px-4 py-3 sm:flex-row sm:items-center sm:justify-between dark:border-violet-900/50 dark:from-violet-950/40 dark:to-slate-950/60">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">Moving to Marketing Cloud Next?</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+            Paste an MCE query and get a Data 360 version with every change explained, or see where every data view
+            lands.
+          </p>
+        </div>
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              track('d360_translator_open', { from: 'onboarding' });
+              openData360Translator({ from: 'onboarding' });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-br from-violet-600 to-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm hover:from-violet-700 hover:to-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/50"
+          >
+            <ArrowRightLeft className="h-3.5 w-3.5" aria-hidden />
+            Translate my SQL
+          </button>
+          <a
+            href="/data-360/"
+            onClick={() => track('d360_crosswalk_link', { from: 'onboarding' })}
+            className="inline-flex items-center rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-800 hover:bg-violet-50 dark:border-violet-900 dark:bg-slate-900 dark:text-violet-200"
+          >
+            Data 360 crosswalk
+          </a>
+        </div>
+      </div>
     </section>
   );
 }

@@ -63,6 +63,8 @@ const DATA_VIEW_DISPLAY_ORDER: readonly string[] = [
   '_SMSSubscriptionLog',
   '_UndeliverableSMS',
   '_MobileAddress',
+  '_MobileSubscription',
+  '_ChatMessagingSubscription',
   '_PushAddress',
   '_PushTag',
   '_MobileLineAddressContactSubscriptionView',

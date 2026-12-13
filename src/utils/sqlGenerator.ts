@@ -337,6 +337,16 @@ const SFMC_SYSTEM_TABLE_ALIASES: Readonly<Record<string, string>> = {
   _pushaddresstext: 'padd',
   _pushaddress: 'padd',
   _pushmessagetracking: 'pmt',
+  _pushtag: 'ptag',
+  _mobileaddress: 'madd',
+  _mobilesubscription: 'msub',
+  _chatmessagingsubscription: 'chat',
+  _mobilelineaddresscontactsubscriptionview: 'line',
+  _mobilelineorphancontactview: 'lorph',
+
+  // Social
+  _socialnetworktracking: 'snt',
+  _socialnetworkimpressions: 'sni',
 
   // Journey Builder Context
   _journey: 'jny',
@@ -1200,13 +1210,73 @@ function collectDuplicateSelectFieldNames(
   );
 }
 
+/**
+ * Join keys that only need to appear once in an Essential columns query. When a later
+ * table repeats one of these, the earlier table's column already carries the value.
+ */
+const COMPACT_SHARED_KEY_FIELDS = new Set([
+  'SubscriberKey',
+  'SubscriberID',
+  'JobID',
+  'ListID',
+  'BatchID',
+  'VersionID',
+  'ActivityID',
+  'MobileNumber',
+  'Mobile',
+  '_MobileNumber',
+  '_DeviceID',
+]);
+
+/** Decides which columns Essential columns mode keeps, and which names still clash. */
+function planCompactSelectFields(
+  userSelectedTableNames: string[],
+  tables: DataViewTable[],
+): { keep: Set<string>; duplicates: Set<string> } {
+  const keep = new Set<string>();
+  const seenKeys = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const tableName of userSelectedTableNames) {
+    const table = getTableByName(tableName, tables);
+    if (!table) {
+      continue;
+    }
+    const keysThisTable: string[] = [];
+    for (const field of table.fields) {
+      if (!isCompactSelectFieldAllowed(tableName, field.name)) {
+        continue;
+      }
+      if (COMPACT_SHARED_KEY_FIELDS.has(field.name)) {
+        if (seenKeys.has(field.name)) {
+          continue;
+        }
+        keysThisTable.push(field.name);
+      }
+      keep.add(`${tableName}.${field.name}`);
+      counts.set(field.name, (counts.get(field.name) ?? 0) + 1);
+    }
+    keysThisTable.forEach((name) => seenKeys.add(name));
+  }
+  return {
+    keep,
+    duplicates: new Set(
+      [...counts.entries()].filter(([, count]) => count > 1).map(([name]) => name),
+    ),
+  };
+}
+
 function buildSelectFields(
   userSelectedTableNames: string[],
   tables: DataViewTable[],
   options: SqlGenerationOptions = {},
 ): SqlSelectField[] {
   const fields: SqlSelectField[] = [];
-  const duplicateFieldNames = collectDuplicateSelectFieldNames(userSelectedTableNames, tables);
+  const compactPlan = options.compactSelect
+    ? planCompactSelectFields(userSelectedTableNames, tables)
+    : null;
+  const duplicateFieldNames = compactPlan
+    ? compactPlan.duplicates
+    : collectDuplicateSelectFieldNames(userSelectedTableNames, tables);
 
   for (const tableName of userSelectedTableNames) {
     const table = getTableByName(tableName, tables);
@@ -1215,7 +1285,7 @@ function buildSelectFields(
     }
     const alias = tableToAlias(tableName);
     for (const field of table.fields) {
-      if (options.compactSelect && !isCompactSelectFieldAllowed(tableName, field.name)) {
+      if (compactPlan && !compactPlan.keep.has(`${tableName}.${field.name}`)) {
         continue;
       }
       if (isDocumentationPlaceholderField(field.name)) {
@@ -1362,10 +1432,10 @@ export const TEST_SEND_JOB_CATEGORY = 'Test Send Emails';
 
 /** SQL fragment for excluding test sends when _Job is not already joined. */
 export const EXCLUDE_TEST_SENDS_EXISTS_SQL =
-  "EXISTS (SELECT 1 FROM _Job j WHERE j.JobID = s.JobID AND j.Category != 'Test Send Emails')";
+  "EXISTS (SELECT 1 FROM _Job j WHERE j.JobID = s.JobID AND ISNULL(j.Category, '') != 'Test Send Emails')";
 
 export function sqlMatchesExcludeTestSendsFilter(sql: string): boolean {
-  return /Category\s*(!=|<>)\s*'Test Send Emails'/i.test(sql);
+  return /Category\s*(?:,\s*'')?\s*\)?\s*(!=|<>)\s*'Test Send Emails'/i.test(sql);
 }
 
 export function buildExcludeTestSendsPredicate(options: {
@@ -1375,11 +1445,11 @@ export function buildExcludeTestSendsPredicate(options: {
 }): string {
   const categoryLiteral = `'${TEST_SEND_JOB_CATEGORY}'`;
   if (options.jobAlias) {
-    return `${options.jobAlias}.Category != ${categoryLiteral}`;
+    return `ISNULL(${options.jobAlias}.Category, '') != ${categoryLiteral}`;
   }
   const jobSql = qualifySqlTableName(JOB_TABLE, options.enterpriseBuMode === true);
   const jobAlias = tableToAlias(JOB_TABLE);
-  return `EXISTS (SELECT 1 FROM ${jobSql} ${jobAlias} WHERE ${jobAlias}.JobID = ${options.sentAlias}.JobID AND ${jobAlias}.Category != ${categoryLiteral})`;
+  return `EXISTS (SELECT 1 FROM ${jobSql} ${jobAlias} WHERE ${jobAlias}.JobID = ${options.sentAlias}.JobID AND ISNULL(${jobAlias}.Category, '') != ${categoryLiteral})`;
 }
 
 function appendWherePredicates(baseSql: string, predicates: string[]): string {

@@ -117,7 +117,7 @@ describe('generateSfmcSql join rules', () => {
       's',
       'upper',
     );
-    expect(withFilters).toContain("j.Category != 'Test Send Emails'");
+    expect(withFilters).toContain("ISNULL(j.Category, '') != 'Test Send Emails'");
     expect(withFilters).not.toContain('TestStormObjID');
   });
 
@@ -140,7 +140,7 @@ describe('generateSfmcSql join rules', () => {
       'upper',
     );
     expect(withFilters).toContain('EXISTS (SELECT 1 FROM _Job j');
-    expect(withFilters).toContain("j.Category != 'Test Send Emails'");
+    expect(withFilters).toContain("ISNULL(j.Category, '') != 'Test Send Emails'");
   });
 
 });

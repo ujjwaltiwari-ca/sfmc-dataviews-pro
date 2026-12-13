@@ -154,6 +154,11 @@
     table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
     .card { padding: 1rem; }
   }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .table-scroll table { display: table; }
+  table.fields td:nth-child(-n+3) { white-space: nowrap; }
+  table.fields td:last-child { min-width: 14rem; }
+  table.joins td:last-child code { white-space: normal; }
   th, td { text-align: left; padding: 0.55rem 0.65rem; border-bottom: 1px solid #e2e8f0; vertical-align: top; }
   th { background: #f1f5f9; font-weight: 600; color: #334155; }
   @media (prefers-color-scheme: dark) {
@@ -186,7 +191,7 @@
 </section>
 <section>
   <h2>Production sends only</h2>
-  <p>Test and preview sends are tagged on _Job with Category = 'Test Send Emails'. Join _Job on JobID and exclude that category — the same pattern the DataViews.pro sandbox utility injects.</p>
+  <p>Test and preview sends are tagged on _Job with Category = 'Test Send Emails'. Join _Job on JobID and exclude that category. Wrap Category in ISNULL so jobs with no category are kept, because NULL != 'Test Send Emails' is not true in SQL. This is the same pattern the DataViews.pro sandbox utility injects.</p>
   
   <pre><code>SELECT
   s.JobID,
@@ -194,7 +199,7 @@
 FROM _Sent s
 JOIN _Job j ON s.JobID = j.JobID
 WHERE s.EventDate &gt;= DATEADD(day, -30, GETDATE())
-  AND j.Category != 'Test Send Emails'
+  AND ISNULL(j.Category, '') != 'Test Send Emails'
 GROUP BY s.JobID</code></pre>
 </section>
 <section>

@@ -11,8 +11,9 @@ import {
   type CrosswalkEntry,
 } from '../data/data360Crosswalk.js';
 import type { DataViewTable } from '../data/schemas/types.js';
+import { sfmcDataViews } from '../data/schemas/index.js';
 import { escapeHtml, SITE_ORIGIN, tableNameToSlug, viewPagePath } from '../utils/seoStatic.js';
-import { primaryCta, renderStaticPageLayout } from './staticPageLayout.js';
+import { renderStaticPageLayout } from './staticPageLayout.js';
 
 const BUILD_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PROJECT_ROOT = path.resolve(BUILD_DIR, '../..');
@@ -102,12 +103,13 @@ function renderData360Page(tables: DataViewTable[]): string {
       <p class="muted">
         Moving from Marketing Cloud Engagement to Marketing Cloud Next means your Automation Studio SQL
         stops reading data views and starts reading Data 360 data model objects (DMOs). This page shows
-        where each of the ${tables.length} data views on ${escapeHtml(BRAND_NAME)} lands, what the
+        where each of the ${sfmcDataViews.length} system data views on ${escapeHtml(BRAND_NAME)} (plus the SendLog and synchronized data extension layouts) lands, what the
         Marketing Cloud Engagement starter bundle maps for you, and what you will have to rebuild.
       </p>
       <p class="muted" style="font-size:0.82rem">Reviewed ${escapeHtml(DATA360_REVIEWED)} against Salesforce's published mappings. ${escapeHtml(DATA360_VERIFICATION)} Validate in your org before production use.</p>
       <div class="actions">
-        ${primaryCta('/')}
+        <a class="btn btn-primary" href="/?tr=1" data-track="d360_translator_open" data-from="crosswalk">Translate your MCE SQL to Data 360</a>
+        <a class="btn btn-secondary" href="/">Open the workspace</a>
         <a class="btn btn-secondary" href="/views/">Data view reference</a>
       </div>
     </header>
@@ -170,7 +172,7 @@ WHERE ee.ssot__EngagementChannelActionId__c = 'Open'  -- 'OPEN' in Marketing on 
   return renderStaticPageLayout({
     title: 'SFMC Data Views to Data 360 DMOs: Migration Crosswalk | DataViews.pro',
     description:
-      'Where every Salesforce Marketing Cloud data view lands in Data 360 and MC Next: DMO, starter bundle stream, field mappings, gaps, and Data 360 SQL examples.',
+      'Where every SFMC data view lands in Data 360 and MC Next: DMO, starter bundle stream, field mappings and gaps, plus a free MCE to Data 360 SQL translator.',
     canonical: DATA360_PAGE_URL,
     breadcrumbHtml: `<a href="/">${escapeHtml(BRAND_NAME)}</a> → Data 360 crosswalk`,
     breadcrumbs: [

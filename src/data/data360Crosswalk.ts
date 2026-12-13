@@ -48,7 +48,11 @@ export const DATA360_REVIEWED_ISO = '2026-12-12';
 
 /** What was checked against a live org, and what wasn't. */
 export const DATA360_VERIFICATION =
-  'Object and field API names on this page were checked in a live Marketing Cloud Next org on 12 December 2026. That org has no Marketing Cloud Engagement connector, so the starter bundle mappings and action values come from Salesforce documentation only.';
+  'Object names were checked in a live Marketing Cloud Next org on 12 December 2026, and every query the translator writes for Marketing Cloud Next was run there. Field names for the MCE connector come from Salesforce’s Data 360 DMO reference: in Marketing Cloud Next, Email Engagement uses different fields (Bulk Email Message instead of Engagement Publication, a send status instead of Is Test Send, Flow Element Run instead of Market Journey Activity). Action values come from Salesforce documentation.';
+
+/** How email engagement differs in a Marketing Cloud Next org (checked in a live org). */
+const MC_NEXT_EMAIL_NOTE =
+  'In Marketing Cloud Next the send is ssot__BulkEmailMessageId__c (Bulk Email Message), journey steps are ssot__FlowElementRunId__c (Flow Element Run), and test sends carry their own send status (TEST_SENT) on ssot__EmailRecipientSendStatus__c.';
 
 export const CROSSWALK_STATUS_LABEL: Record<CrosswalkStatus, string> = {
   bundle: 'Mapped by starter bundle',
@@ -114,8 +118,8 @@ const EMAIL_EVENT_FIELDS: CrosswalkFieldMap[] = [
 ];
 
 function emailEventSql(action: string, extraSelect = ''): string {
-  return `-- Data 360 SQL sketch. Check action values in your org:
--- classic MCE model uses '${action}', Marketing on Core uses upper-case values.
+  return `-- Data 360 SQL sketch for the MCE connector bundle. Check action values in your org.
+-- For Marketing Cloud Next, use the translator on DataViews.pro.
 SELECT
   ee.ssot__IndividualId__c      AS subscriber_key,
   ee.ssot__EngagementDateTm__c  AS event_date,
@@ -144,6 +148,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
       'The numeric SubscriberID has no place in the standard model. Use Subscriber Key.',
     ],
     notes: [
+      MC_NEXT_EMAIL_NOTE,
       'Test sends are flagged on the row (Is Test Send, or Email Recipient Send Status = TEST_SENT in the newer model) instead of filtering on _Job.TestEmailAddr or Category.',
     ],
     exampleSql: emailEventSql('Send'),
@@ -159,7 +164,8 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     gaps: [
       'IsUnique is not mapped by default. Salesforce’s own Data 360 report package tells you to add an Is Unique mapping to the open and click streams by hand.',
     ],
-    notes: ['Bot and machine opens are not separated for you. Apply the same care you would in MCE.'],
+    notes: [
+      MC_NEXT_EMAIL_NOTE,'Bot and machine opens are not separated for you. Apply the same care you would in MCE.'],
     exampleSql: emailEventSql('Open'),
   },
   {
@@ -175,6 +181,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
       'IsUnique needs a manual mapping, as for opens.',
     ],
     exampleSql: emailEventSql('Click'),
+    notes: [MC_NEXT_EMAIL_NOTE],
   },
   {
     view: '_Bounce',
@@ -194,6 +201,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     gaps: [
       'SMTPCode, SMTPBounceReason and BounceSubcategory are not in the published mapping. The DMO itself has Email Bounce Type, Bounce Reason Text and Is False Bounce fields that custom mappings can fill.',
     ],
+    notes: [MC_NEXT_EMAIL_NOTE],
   },
   {
     view: '_Unsubscribe',
@@ -204,6 +212,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     filter: "Engagement Channel Action = 'Opt Out' (UNSUBSCRIBE in the Marketing on Core model).",
     fields: EMAIL_EVENT_FIELDS,
     notes: [
+      MC_NEXT_EMAIL_NOTE,
       'An unsubscribe event is history, not consent. Model current consent separately (for example Contact Point Consent) before you use it to suppress sends.',
     ],
   },
@@ -216,6 +225,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     filter: "Engagement Channel Action = 'Complaint' (COMPLAINT in the Marketing on Core model).",
     fields: EMAIL_EVENT_FIELDS,
     gaps: ['Domain is not in the published mapping. Add it as a custom mapping if you track complaints by mailbox provider. The DMO also has a Complaint Source Name field.'],
+    notes: [MC_NEXT_EMAIL_NOTE],
   },
   {
     view: '_Job',
@@ -236,6 +246,9 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     ],
     gaps: [
       'Delivery timing fields (SchedTime, PickupTime, DeliveredTime) and IP or domain details are not in the published mapping.',
+    ],
+    notes: [
+      'In Marketing Cloud Next each email send is a Bulk Email Message (ssot__BulkEmailMessage__dlm) with Name, Subject, From Name, From Address and Scheduled Date fields.',
     ],
   },
   {
@@ -315,6 +328,29 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     dmos: [MESSAGE_ENGAGEMENT],
     filter: "Engagement Channel Action = 'Opt In' / 'Opt Out' (SUBSCRIBE / UNSUBSCRIBE in Marketing on Core).",
     notes: ['As with email, an opt-out event is not a consent record. Model consent explicitly.'],
+  },
+  {
+    view: '_MobileSubscription',
+    status: 'partial',
+    summary: 'Consent on Contact Point Consent, events in Message Engagement',
+    dmos: [
+      { label: 'Contact Point Consent', apiName: 'ssot__ContactPointConsent__dlm' },
+      MESSAGE_ENGAGEMENT,
+    ],
+    notes: [
+      'There is no keyword-level subscription table. Keep the current opt-in state per phone number and purpose on Contact Point Consent, and read the history from opt-in and opt-out events.',
+      'Keywords do not carry over as objects. Map each keyword you still need to a data use purpose before you migrate.',
+    ],
+  },
+  {
+    view: '_ChatMessagingSubscription',
+    status: 'partial',
+    summary: 'Consent on Contact Point Consent, per messaging channel',
+    dmos: [{ label: 'Contact Point Consent', apiName: 'ssot__ContactPointConsent__dlm' }],
+    notes: [
+      'WhatsApp and other chat channels are contact points in Data 360. Opt-in state belongs on Contact Point Consent, one record per number, channel and purpose.',
+      'Check which messaging contact point streams your org has before you plan the mapping. Validate in your org.',
+    ],
   },
   {
     view: '_MobileAddress',

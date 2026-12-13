@@ -18,11 +18,18 @@ export function clampSandboxHeight(height: number): number {
   return Math.min(Math.max(height, SANDBOX_MIN_HEIGHT_PX), maxHeight);
 }
 
+/** Header and toolbar height above the canvas, plus the canvas room we always want to keep. */
+const CANVAS_CHROME_ESTIMATE_PX = 150;
+const CANVAS_MIN_VISIBLE_PX = 380;
+
 export function getDefaultSandboxHeight(): number {
   if (typeof window === 'undefined') {
     return 400;
   }
-  return clampSandboxHeight(Math.round(window.innerHeight * SANDBOX_DEFAULT_HEIGHT_VIEWPORT_RATIO));
+  const byRatio = Math.round(window.innerHeight * SANDBOX_DEFAULT_HEIGHT_VIEWPORT_RATIO);
+  // On short laptop screens, leave enough canvas to see a full row of cards.
+  const leaveCanvasRoom = window.innerHeight - CANVAS_CHROME_ESTIMATE_PX - CANVAS_MIN_VISIBLE_PX;
+  return clampSandboxHeight(Math.min(byRatio, leaveCanvasRoom));
 }
 
 export function getMaxSandboxHeight(): number {

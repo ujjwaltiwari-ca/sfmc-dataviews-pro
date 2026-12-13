@@ -92,14 +92,10 @@ export function buildPageTitle(table: DataViewTable): string {
 
 export function buildMetaDescription(table: DataViewTable): string {
   const fieldCount = table.fields.length;
-  const pkNames = table.fields
-    .filter((field) => field.isPrimaryKey)
-    .map((field) => field.name)
-    .join(', ');
-  const pkPart = pkNames ? ` Primary keys: ${pkNames}.` : '';
-  const trimmed = table.description.trim();
-  const base = trimmed.length > 120 ? `${trimmed.slice(0, 117)}…` : trimmed;
-  return `${base} Browse ${fieldCount} fields, types, and join paths for ${table.name} in Salesforce Marketing Cloud.${pkPart}`;
+  const trimmed = table.description.trim().replace(/\s+/g, ' ');
+  const firstSentence = trimmed.split(/(?<=\.)\s/)[0] ?? trimmed;
+  const base = firstSentence.length > 72 ? `${firstSentence.slice(0, 69).trimEnd()}…` : firstSentence;
+  return `${table.name}: ${base} ${fieldCount} fields, joins, example SQL, and where it lands in Data 360.`;
 }
 
 const EXAMPLE_COLUMN_PRIORITY = [

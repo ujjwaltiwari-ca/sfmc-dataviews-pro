@@ -33,7 +33,9 @@ import {
   Zap,
   GripHorizontal,
   Maximize2,
+  ArrowRightLeft as TranslateIcon,
 } from 'lucide-react';
+import { openData360Translator } from '../utils/translatorEvents';
 import type { DataViewTable } from '../data/sfmcSchema';
 import {
   applySqlKeywordCase,
@@ -1141,6 +1143,20 @@ export function SqlGenerator({
                     onSandboxPreferencesChange({ compactSelect: value });
                   }}
                 />
+              ) : null}
+              {isExpanded && sql.trim() ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    track('d360_translator_open', { from: 'sandbox' });
+                    openData360Translator({ sql, from: 'sandbox' });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300/60 bg-gradient-to-b from-violet-50 to-white px-3 py-2 text-sm font-medium text-violet-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-all duration-300 ease-out hover:-translate-y-0.5 hover:shadow-[0_8px_20px_rgba(139,92,246,0.12)] focus:outline-none focus:ring-2 focus:ring-violet-500/40 dark:border-violet-700/50 dark:from-violet-950/40 dark:to-slate-900 dark:text-violet-100"
+                  title="Translate this query to Data 360 SQL"
+                >
+                  <TranslateIcon className="h-4 w-4 shrink-0" aria-hidden />
+                  <span className="hidden sm:inline">Data 360</span>
+                </button>
               ) : null}
               {isExpanded ? (
                 <div className="flex flex-col items-end gap-1.5">

@@ -250,9 +250,12 @@ export function DataViewCard({
   const tableNameMatches = tableNameMatchesSearch(table.name, normalizedSearchQuery);
   const tableMatches = tableMatchesSearch(table, normalizedSearchQuery);
   const isCardDimmed = isSearchActive && !tableMatches;
+  const fieldMatchHiddenBelowFold = isSearchActive && tableMatches && !tableNameMatches;
+  // A field search can match a column below the fold, so show every field while it is active.
+  const showAllFields = isFieldsExpanded || fieldMatchHiddenBelowFold;
 
   useEffect(() => {
-    if (isFieldsExpanded) {
+    if (showAllFields) {
       setHiddenFieldCount(0);
       return;
     }
@@ -271,9 +274,9 @@ export function DataViewCard({
     const observer = new ResizeObserver(measureOverflow);
     observer.observe(container);
     return () => observer.disconnect();
-  }, [isFieldsExpanded, table.fields.length, showDetails, compact]);
+  }, [showAllFields, table.fields.length, showDetails, compact]);
 
-  const cardHeightClass = isFieldsExpanded
+  const cardHeightClass = showAllFields
     ? 'h-auto max-h-none'
     : compact
       ? 'h-[360px] max-h-[400px]'
@@ -410,7 +413,7 @@ export function DataViewCard({
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div
             ref={fieldsScrollRef}
-            className="scrollbar-card-fields flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto px-4"
+            className="scrollbar-card-fields flex min-h-0 flex-1 flex-col overflow-hidden px-4"
             role="table"
             aria-label={`${table.name} fields`}
           >
@@ -434,7 +437,7 @@ export function DataViewCard({
               ))}
             </div>
           </div>
-          {hiddenFieldCount > 0 && !isFieldsExpanded ? (
+          {hiddenFieldCount > 0 && !showAllFields ? (
             <>
               <div
                 className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white via-white/80 to-transparent dark:from-slate-950 dark:via-slate-950/80"
@@ -448,6 +451,15 @@ export function DataViewCard({
                 ↓ {hiddenFieldCount} more field{hiddenFieldCount === 1 ? '' : 's'}
               </button>
             </>
+          ) : null}
+          {isFieldsExpanded ? (
+            <button
+              type="button"
+              onClick={() => setIsFieldsExpanded(false)}
+              className="mx-4 mb-2 mt-1 rounded-lg border border-slate-200/80 bg-white/95 px-3 py-1.5 text-center text-xs font-medium text-slate-600 shadow-sm transition-colors hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-300 dark:hover:border-slate-600"
+            >
+              ↑ Show fewer fields
+            </button>
           ) : null}
         </div>
       </div>

@@ -9,7 +9,7 @@ export const BRAND_LAUNCH_CTA = 'Open Interactive Workspace';
 
 /** Short product description for modals and about copy. */
 export const BRAND_DESCRIPTION =
-  'An interactive workspace for exploring Salesforce Marketing Cloud Data Views, visualizing relationships, and generating production-ready SQL for Query Studio and Automation Studio.';
+  'An interactive workspace for exploring Salesforce Marketing Cloud Data Views, visualizing relationships, and generating production-ready SQL for Query Studio and Automation Studio, with an MCE to Data 360 SQL translator for Marketing Cloud Next.';
 
 /** Current public release label. */
-export const BRAND_RELEASE_LABEL = 'Version 1.2 · December 2026';
+export const BRAND_RELEASE_LABEL = 'Version 1.3 · December 2026';

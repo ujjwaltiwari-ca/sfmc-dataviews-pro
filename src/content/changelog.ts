@@ -7,6 +7,20 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.3',
+    date: 'December 2026',
+    title: 'MCE to Data 360 SQL translator',
+    highlights: [
+      'New translator: paste an MCE query, or send your sandbox query with the Data 360 button, and get a Data 360 SQL sketch with every mapped, dropped and to-check item listed',
+      'Two new data views: _MobileSubscription and _ChatMessagingSubscription',
+      'Essential columns now means essential: who, which send and when, with join keys shown once',
+      'Test-send filters now keep jobs with no category (ISNULL around _Job.Category)',
+      'Every /views/ page now lists things to know, joins to other views, ready-made queries and guides',
+      'Cards no longer capture the mouse wheel, and the sandbox opens shorter on laptop screens',
+      'Fixed clashing table aliases for the MobileConnect, LINE and social views',
+    ],
+  },
+  {
     version: '1.2',
     date: 'December 2026',
     title: 'Data 360 crosswalk',
@@ -48,7 +62,7 @@ export const CHANGELOG: ChangelogEntry[] = [
 ];
 
 export const WHATS_NEW_STORAGE_KEY = 'sfmc-whats-new-seen';
-export const WHATS_NEW_VERSION = '1.2';
+export const WHATS_NEW_VERSION = '1.3';
 export const VISIT_COUNT_STORAGE_KEY = 'sfmc-visit-count';
 
 export function hasSeenWhatsNew(): boolean {

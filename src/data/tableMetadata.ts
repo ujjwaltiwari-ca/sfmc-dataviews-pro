@@ -27,7 +27,7 @@ export const TABLE_RETENTION: Readonly<Record<string, string>> = {
 export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>> = {
   _Sent: [
     'EmailName is always null — JOIN _Job on JobID to get the email name.',
-    "Preview and test sends are included — join _Job and filter Category != 'Test Send Emails' for production metrics.",
+    "Preview and test sends are included — join _Job and filter ISNULL(Category, '') != 'Test Send Emails' for production metrics.",
     'Data is retained for approximately 6 months.',
   ],
   _Open: [

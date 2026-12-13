@@ -11,6 +11,10 @@ import {
 import { buildDefaultSitemapEntries, writeSitemap } from './writeSitemap.js';
 import { BRAND_NAME } from '../constants/brand.js';
 import { SCHEMA_LAST_REVIEWED } from '../constants/schemaMeta.js';
+import { SEO_GUIDES } from '../content/seoGuides.js';
+import { sfmcQueryTemplates } from '../data/queryTemplates.js';
+import { getKnownLimitations, getTableRetention } from '../data/tableMetadata.js';
+import { generateSfmcSql } from '../utils/sqlGenerator.js';
 import type { DataViewField, DataViewTable } from '../data/schemas/types.js';
 import {
   buildArchitectDeepLink,
@@ -39,21 +43,99 @@ function renderFieldFlags(field: DataViewField): string {
   return flags.length > 0 ? flags.join(', ') : '—';
 }
 
-function renderRelations(field: DataViewField, tablesByName: Map<string, DataViewTable>): string {
-  if (!field.relatesTo?.length) {
-    return '—';
+
+type JoinLine = { other: string; on: string };
+
+/** Related views, joined the way the SQL Sandbox would join them. */
+function collectJoins(table: DataViewTable, allTables: DataViewTable[]): JoinLine[] {
+  const related = new Set<string>();
+  for (const field of table.fields) {
+    for (const relation of field.relatesTo ?? []) related.add(relation.table);
   }
-  return field.relatesTo
-    .map((relation) => {
-      const related = tablesByName.get(relation.table);
-      const label = `${relation.table}.${relation.field}`;
-      if (!related) {
-        return escapeHtml(label);
-      }
-      const href = viewPagePath(tableNameToSlug(relation.table));
-      return `<a href="${href}">${escapeHtml(label)}</a>`;
-    })
-    .join('<br />');
+  for (const other of allTables) {
+    if (other.fields.some((field) => field.relatesTo?.some((relation) => relation.table === table.name))) {
+      related.add(other.name);
+    }
+  }
+  related.delete(table.name);
+  const lines: JoinLine[] = [];
+  for (const other of [...related].sort()) {
+    if (!allTables.some((candidate) => candidate.name === other)) continue;
+    const result = generateSfmcSql([table.name, other], allTables, { compactSelect: true });
+    if (result.isEmpty || result.disconnectedTables.length > 0) continue;
+    const onMatch = result.sql.match(/\bON\s+([\s\S]*?)(?=\n(?:LEFT\s+JOIN|INNER\s+JOIN|JOIN|WHERE)\b|$)/i);
+    if (!onMatch) continue;
+    const condition = onMatch[1].replace(/\s+/g, ' ').trim();
+    const via = result.bridgingTables.length ? ` (via ${result.bridgingTables.join(', ')})` : '';
+    lines.push({ other, on: `${condition}${via}` });
+  }
+  return lines;
+}
+
+function templatesForTable(tableName: string) {
+  const pattern = new RegExp(`(^|[^A-Za-z0-9_])${tableName}(?![A-Za-z0-9_])`);
+  return sfmcQueryTemplates.filter((template) => pattern.test(template.sql)).slice(0, 6);
+}
+
+function renderPractitionerSections(
+  table: DataViewTable,
+  tablesByName: Map<string, DataViewTable>,
+): string {
+  const slug = tableNameToSlug(table.name);
+  const retention = getTableRetention(table.name);
+  const limitations = getKnownLimitations(table.name);
+  const notes = [
+    ...(retention ? [`Rows are kept for ${retention === 'Indefinite' ? 'as long as the record exists' : `about ${retention}`}.`] : []),
+    ...limitations,
+  ];
+  const notesHtml = notes.length
+    ? `<section class="card" aria-labelledby="notes-heading">
+      <h2 id="notes-heading">Things to know before you query it</h2>
+      <ul>${notes.map((note) => `<li>${escapeHtml(note)}</li>`).join('')}</ul>
+    </section>`
+    : '';
+
+  const joins = collectJoins(table, [...tablesByName.values()]);
+  const joinsHtml = joins.length
+    ? `<section class="card" aria-labelledby="joins-heading">
+      <h2 id="joins-heading">Joins to other data views</h2>
+      <table class="joins">
+        <thead><tr><th scope="col">Data view</th><th scope="col">Join on</th></tr></thead>
+        <tbody>${joins
+          .map(
+            (join) =>
+              `<tr><td><a href="${viewPagePath(tableNameToSlug(join.other))}"><code>${escapeHtml(join.other)}</code></a></td><td><code>${escapeHtml(join.on)}</code></td></tr>`,
+          )
+          .join('')}</tbody>
+      </table>
+      <p class="muted">Pick both views in the workspace and the SQL Sandbox writes the join for you, including any view needed in between.</p>
+    </section>`
+    : '';
+
+  const templates = templatesForTable(table.name);
+  const templatesHtml = templates.length
+    ? `<section class="card" aria-labelledby="templates-heading">
+      <h2 id="templates-heading">Ready-made queries that use ${escapeHtml(table.name)}</h2>
+      <ul>${templates
+        .map(
+          (template) =>
+            `<li><a href="/?tpl=${encodeURIComponent(template.id)}&amp;sb=1&amp;tab=live" data-track="view_template" data-template="${escapeHtml(template.id)}"><strong>${escapeHtml(template.title)}</strong></a>: ${escapeHtml(template.description)}</li>`,
+        )
+        .join('')}</ul>
+    </section>`
+    : '';
+
+  const guides = SEO_GUIDES.filter((guide) => guide.relatedViews?.some((view) => view.slug === slug));
+  const guidesHtml = guides.length
+    ? `<section class="card" aria-labelledby="guides-heading">
+      <h2 id="guides-heading">Guides</h2>
+      <ul>${guides
+        .map((guide) => `<li><a href="/guides/${guide.slug}/">${escapeHtml(guide.title)}</a></li>`)
+        .join('')}</ul>
+    </section>`
+    : '';
+
+  return notesHtml + joinsHtml + templatesHtml + guidesHtml;
 }
 
 function renderViewPage(table: DataViewTable, tablesByName: Map<string, DataViewTable>): string {
@@ -68,7 +150,6 @@ function renderViewPage(table: DataViewTable, tablesByName: Map<string, DataView
   <td><code>${escapeHtml(field.name)}</code></td>
   <td>${escapeHtml(formatFieldType(field))}</td>
   <td>${escapeHtml(renderFieldFlags(field))}</td>
-  <td>${renderRelations(field, tablesByName)}</td>
   <td>${escapeHtml(field.description)}</td>
 </tr>`,
     )
@@ -88,24 +169,24 @@ function renderViewPage(table: DataViewTable, tablesByName: Map<string, DataView
     </article>
     <section class="card" aria-labelledby="fields-heading">
       <h2 id="fields-heading">Fields (${table.fields.length})</h2>
-      <table>
+      <div class="table-scroll"><table class="fields">
         <thead>
           <tr>
             <th scope="col">Field</th>
             <th scope="col">Type</th>
             <th scope="col">Flags</th>
-            <th scope="col">Relations</th>
             <th scope="col">Description</th>
           </tr>
         </thead>
         <tbody>${rows}</tbody>
-      </table>
+      </table></div>
     </section>
     <section class="card" aria-labelledby="sql-heading">
       <h2 id="sql-heading">Example query</h2>
       <pre><code>${escapeHtml(exampleSql)}</code></pre>
       <p class="muted">Valid in Query Studio and Automation Studio Query Activities. GROUP BY is only needed for aggregates; ORDER BY is optional but recommended with TOP so rows are meaningful. Narrow date ranges on large tracking views to avoid timeouts.</p>
     </section>
+    ${renderPractitionerSections(table, tablesByName)}
     ${renderData360Section(table)}
   `;
 

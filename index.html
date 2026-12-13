@@ -67,15 +67,15 @@
     </style>
 
     <!-- Primary Meta Tags -->
-    <title>SFMC Data Views Reference &amp; SQL Workspace | DataViews.pro</title>
-    <meta name="title" content="SFMC Data Views Reference & SQL Workspace | DataViews.pro" />
+    <title>SFMC Data Views, SQL Workspace &amp; Data 360 Translator | DataViews.pro</title>
+    <meta name="title" content="SFMC Data Views, SQL Workspace & Data 360 Translator | DataViews.pro" />
     <meta
       name="description"
-      content="Salesforce Marketing Cloud data views reference with field schemas, join paths, and an interactive SQL sandbox. Browse _Subscribers, _Sent, _Open, _Click, journeys, mobile push, and more."
+      content="Free SFMC data views reference and SQL workspace: field schemas, join paths, Query Studio-ready SQL, and an MCE to Data 360 SQL translator for Marketing Cloud Next."
     />
     <meta
       name="keywords"
-      content="SFMC data views, Salesforce Marketing Cloud SQL, SFMC data views reference, Automation Studio SQL, _Subscribers, _Job, _Open, _Click, _Sent, DataViews.pro"
+      content="SFMC data views, Salesforce Marketing Cloud SQL, Automation Studio SQL, Query Studio, MCE to Data 360, Data 360 SQL, Data Cloud DMO, Marketing Cloud Next migration, _Subscribers, _Sent, _Open, _Click, DataViews.pro"
     />
     <meta name="author" content="Ujjwal Tiwari" />
     <link rel="canonical" href="https://dataviews.pro/" />
@@ -86,7 +86,14 @@
         "@type": "WebApplication",
         "name": "dataviews.pro",
         "url": "https://dataviews.pro/",
-        "description": "Salesforce Marketing Cloud data views reference with field schemas, join paths, and an interactive SQL sandbox for Automation Studio queries.",
+        "description": "Free SFMC data views reference and SQL workspace: field schemas, join paths, Query Studio-ready SQL, and an MCE to Data 360 SQL translator for Marketing Cloud Next.",
+        "featureList": [
+          "Field-level reference for 31 SFMC system data views",
+          "SQL sandbox that writes joins between data views",
+          "MCE to Data 360 SQL translator",
+          "Data 360 crosswalk: where every data view lands in Marketing Cloud Next"
+        ],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
         "applicationCategory": "DeveloperApplication",
         "operatingSystem": "All",
         "author": {
@@ -99,31 +106,31 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://dataviews.pro/" />
-    <meta property="og:title" content="SFMC Data Views Reference & SQL Workspace | DataViews.pro" />
+    <meta property="og:title" content="SFMC Data Views, SQL Workspace & Data 360 Translator | DataViews.pro" />
     <meta
       property="og:description"
-      content="Salesforce Marketing Cloud data views reference with field schemas, join paths, and an interactive SQL sandbox for Automation Studio queries."
+      content="Free SFMC data views reference and SQL workspace: field schemas, join paths, Query Studio-ready SQL, and an MCE to Data 360 SQL translator for Marketing Cloud Next."
     />
     <meta property="og:image" content="https://dataviews.pro/og-preview.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="DataViews.pro — SFMC schema canvas with SQL workspace, BFS join paths, and interactive Data View cards"
+      content="DataViews.pro — SFMC data view cards, SQL workspace and MCE to Data 360 translator"
     />
 
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content="https://dataviews.pro/" />
-    <meta property="twitter:title" content="SFMC Data Views Reference & SQL Workspace | DataViews.pro" />
+    <meta property="twitter:title" content="SFMC Data Views, SQL Workspace & Data 360 Translator | DataViews.pro" />
     <meta
       property="twitter:description"
-      content="Salesforce Marketing Cloud data views reference with field schemas, join paths, and an interactive SQL sandbox for Automation Studio queries."
+      content="Free SFMC data views reference and SQL workspace: field schemas, join paths, Query Studio-ready SQL, and an MCE to Data 360 SQL translator for Marketing Cloud Next."
     />
     <meta property="twitter:image" content="https://dataviews.pro/og-preview.png" />
     <meta
       property="twitter:image:alt"
-      content="DataViews.pro — SFMC schema canvas with SQL workspace, BFS join paths, and interactive Data View cards"
+      content="DataViews.pro — SFMC data view cards, SQL workspace and MCE to Data 360 translator"
     />
 
     <!-- AI discoverability -->
@@ -133,11 +140,16 @@
   </head>
   <body>
     <main id="static-fallback" aria-label="DataViews.pro overview">
-      <h1>SFMC Data Views Reference &amp; SQL Workspace</h1>
+      <h1>SFMC Data Views Reference, SQL Workspace and Data 360 Translator</h1>
       <p>
         DataViews.pro is an interactive Salesforce Marketing Cloud reference with field-level schemas,
-        BFS join pathfinding, and a SQL sandbox for Query Studio and Automation Studio. Browse every
+        join paths, and a SQL sandbox for Query Studio and Automation Studio. Browse every
         system data view, inspect keys and relationships, and copy production-ready SQL.
+      </p>
+      <p>
+        Moving to Marketing Cloud Next? Paste an MCE query into the translator to get a Data 360 SQL
+        version with every change explained, and see where each data view lands in the
+        <a href="/data-360/">Data 360 crosswalk</a>.
       </p>
       <p>
         The schema browser and SQL workspace are free to use, with no account or sign-in required.
@@ -145,6 +157,8 @@
       <nav aria-label="Primary">
         <a href="/views/">Browse all Data Views</a>
         <a href="/guides/">Read SQL Guides</a>
+        <a href="/data-360/">Data 360 crosswalk</a>
+        <a href="/?tr=1">MCE to Data 360 translator</a>
         <a href="/">Open Interactive Workspace</a>
       </nav>
     </main>

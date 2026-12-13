@@ -470,10 +470,10 @@ WHERE s.EventDate >= DATEADD(day, -14, GETDATE())
 FROM _Sent s
 JOIN _Job j ON s.JobID = j.JobID
 WHERE s.EventDate >= DATEADD(day, -30, GETDATE())
-  AND j.Category != 'Test Send Emails'
+  AND ISNULL(j.Category, '') != 'Test Send Emails'
 GROUP BY s.JobID`,
         paragraphs: [
-          "Test and preview sends are tagged on _Job with Category = 'Test Send Emails'. Join _Job on JobID and exclude that category — the same pattern the DataViews.pro sandbox utility injects.",
+          "Test and preview sends are tagged on _Job with Category = 'Test Send Emails'. Join _Job on JobID and exclude that category. Wrap Category in ISNULL so jobs with no category are kept, because NULL != 'Test Send Emails' is not true in SQL. This is the same pattern the DataViews.pro sandbox utility injects.",
         ],
       },
       {
@@ -661,7 +661,7 @@ ORDER BY Sends DESC`,
         bullets: [
           'Filter EventDate on _Sent before joining — _Job is smaller but the join multiplies if _Sent is unbounded.',
           'Triggered sends populate TriggererSendDefinitionObjectID on both _Sent and _Job — use it for Journey attribution.',
-          "Exclude test sends with _Job.Category != 'Test Send Emails' when reporting production volume.",
+          "Exclude test sends with ISNULL(_Job.Category, '') != 'Test Send Emails' when reporting production volume.",
         ],
       },
     ],
