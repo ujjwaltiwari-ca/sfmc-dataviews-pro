@@ -160,7 +160,7 @@ export const mobileDataViews: DataViewTable[] = [
   {
     name: '_MobileSubscription',
     description:
-      'MobileConnect keyword subscriptions per mobile number from the contact model (opt-in and opt-out state, dates and source). Older than _SMSSubscriptionLog but still queryable. Column names start with an underscore.',
+      'MobileConnect keyword subscriptions per mobile number from the contact model (opt-in and opt-out state, dates and source). Older than _SMSSubscriptionLog but still queryable. Column names start with an underscore; checked with Check Query in a live account, December 2026.',
     category: 'Mobile',
     fields: [
       field('_MobileNumber', 'Text', 'Mobile number with country dial code, no + prefix.', {
@@ -193,7 +193,7 @@ export const mobileDataViews: DataViewTable[] = [
   {
     name: '_ChatMessagingSubscription',
     description:
-      'Chat messaging (WhatsApp and other chat channels) subscriptions per mobile number and channel: opt-in and opt-out state, dates and source. Column names start with an underscore.',
+      'Chat messaging (WhatsApp and other chat channels) subscriptions per mobile number and channel: opt-in and opt-out state, dates and source. Column names start with an underscore (note _OptinStatusID); checked with Check Query in a live account, December 2026.',
     category: 'Mobile',
     fields: [
       field('_MobileNumber', 'Text', 'Mobile number with country dial code, no + prefix.', {

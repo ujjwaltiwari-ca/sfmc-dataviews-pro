@@ -70,6 +70,7 @@ export const mobilePushDataViews: DataViewTable[] = [
         isPrimaryKey: true,
         relatesTo: PUSH_DEVICE,
       }),
+      field('_APID', 'Text', 'MobilePush application ID the tag belongs to.', { isNullable: true }),
       field('_Value', 'Text', 'The tag value.', { isPrimaryKey: true }),
       field('_CreatedDate', 'Date', 'When the tag was assigned.'),
       field('_CreatedBy', 'Number', 'User or process that assigned the tag.', { isNullable: true }),

@@ -100,7 +100,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Is the output ready for production?',
-    a: `Treat it as a strong first draft. Object and field names were checked in a live Marketing Cloud Next org on ${TRANSLATOR_CHECKED_ON}, and the worked examples on this page ran there without errors. Event values such as OPEN and SENT come from Salesforce documentation because that org had no email activity yet. Run the query in Query Editor in your own org first.`,
+    a: `Treat it as a strong first draft. Object and field names were checked in a live Marketing Cloud Next org on ${TRANSLATOR_CHECKED_ON}, and the worked examples on this page ran there without errors. A test send in that org confirmed the SEND_STATUS action, the TEST_SENT status and OPEN events; SENT, CLICK and the other event values come from Salesforce documentation. Run the query in Query Editor in your own org first.`,
   },
   {
     q: 'Does my SQL leave my browser?',

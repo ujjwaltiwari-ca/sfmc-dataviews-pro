@@ -655,7 +655,7 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
       notes,
       'check',
       target === 'next'
-        ? "Action and status values ('SEND_STATUS' with 'SENT', 'OPEN', 'CLICK' and so on) follow Salesforce's documentation for Marketing Cloud Next. Run SELECT DISTINCT on the action field in your org to confirm."
+        ? "SEND_STATUS, TEST_SENT and OPEN were seen in a live Marketing Cloud Next org; SENT, CLICK, BOUNCE, UNSUBSCRIBE and COMPLAINT follow Salesforce's documentation. Run SELECT DISTINCT on the action field in your org to confirm."
         : "Action values follow the MCE connector bundle ('Send', 'Open'). Run SELECT DISTINCT on the action field in your org to confirm.",
     );
   }

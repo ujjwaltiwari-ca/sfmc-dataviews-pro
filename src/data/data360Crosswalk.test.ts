@@ -50,6 +50,7 @@ describe('schema fixes verified in a live account (Dec 2026)', () => {
     expect(names('_PushAddress')).toContain('_DeviceID');
     expect(names('_PushTag')).toEqual([
       '_DeviceID',
+      '_APID',
       '_Value',
       '_CreatedDate',
       '_CreatedBy',

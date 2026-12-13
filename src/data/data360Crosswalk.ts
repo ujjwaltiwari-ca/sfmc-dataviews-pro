@@ -52,7 +52,7 @@ export const DATA360_VERIFICATION =
 
 /** How email engagement differs in a Marketing Cloud Next org (checked in a live org). */
 const MC_NEXT_EMAIL_NOTE =
-  'In Marketing Cloud Next the send is ssot__BulkEmailMessageId__c (Bulk Email Message), journey steps are ssot__FlowElementRunId__c (Flow Element Run), and test sends carry their own send status (TEST_SENT) on ssot__EmailRecipientSendStatus__c.';
+  'In Marketing Cloud Next the send is ssot__BulkEmailMessageId__c (Bulk Email Message), journey steps are ssot__FlowElementRunId__c (Flow Element Run), and test sends carry their own send status (TEST_SENT) on ssot__EmailRecipientSendStatus__c. A test send in a live MC Next org recorded SEND_STATUS with TEST_SENT, then an OPEN row, with no Individual ID.';
 
 export const CROSSWALK_STATUS_LABEL: Record<CrosswalkStatus, string> = {
   bundle: 'Mapped by starter bundle',
