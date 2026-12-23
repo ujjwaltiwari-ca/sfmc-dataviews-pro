@@ -269,7 +269,7 @@ function renderIndexPage(tables: DataViewTable[]): string {
   return renderStaticPageLayout({
     title: 'SFMC Data Views Reference Index | DataViews.pro',
     description:
-      `Browse every Salesforce Marketing Cloud system data view with field definitions, primary keys, foreign keys, and SQL examples. Open any table in the interactive ${BRAND_NAME} workspace.`,
+      'Every Salesforce Marketing Cloud data view with field definitions, keys, joins and SQL examples. Open any view in the free interactive SQL workspace.',
     canonical: `${SITE_ORIGIN}/views/`,
     breadcrumbHtml: viewsBreadcrumb(),
     breadcrumbs: [

@@ -87,7 +87,9 @@ export function escapeHtml(value: string): string {
 }
 
 export function buildPageTitle(table: DataViewTable): string {
-  return `SFMC ${table.name} Data View Schema & Fields | DataViews.pro`;
+  const title = `SFMC ${table.name} Data View Schema & Fields`;
+  // Search results cut titles at about 60 characters, so long ones skip the brand suffix.
+  return title.length > 50 ? title : `${title} | DataViews.pro`;
 }
 
 export function buildMetaDescription(table: DataViewTable): string {
