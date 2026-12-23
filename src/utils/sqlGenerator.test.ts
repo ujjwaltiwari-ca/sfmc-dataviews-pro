@@ -113,6 +113,7 @@ describe('generateSfmcSql join rules', () => {
       sql,
       {
         limitPast30Days: false,
+        dateFilter: null,
         excludeTestSends: true,
         filterActiveSubscribersOnly: false,
         filterByCampaignJobId: false,
@@ -135,6 +136,7 @@ describe('generateSfmcSql join rules', () => {
       sql,
       {
         limitPast30Days: false,
+        dateFilter: null,
         excludeTestSends: true,
         filterActiveSubscribersOnly: false,
         filterByCampaignJobId: false,

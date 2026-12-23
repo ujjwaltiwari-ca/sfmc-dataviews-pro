@@ -528,6 +528,22 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
   });
   sql = sql.replace(/\[([^\]\n]+)\]/g, '"$1"');
 
+  // Data 360 IDs are text, and an MCE number is never one of them.
+  const noteSendId = (column: string) =>
+    pushNote(
+      notes,
+      'check',
+      `${column} is compared with a Marketing Cloud number. Data 360 uses its own text IDs, so replace the value or the query returns nothing.`,
+    );
+  sql = sql.replace(/\b(JobID|SubscriberID)(\s*(?:=|<>|!=)\s*)(\d+\b|\uE000\d+\uE000)/gi, (_, column: string, operator: string, value: string) => {
+    noteSendId(column);
+    return `${column}${operator}${/^\d/.test(value) ? `'${value}'` : value}`;
+  });
+  sql = sql.replace(/\b(JobID|SubscriberID)(\s+(?:NOT\s+)?IN\s*\()([\d\s,]+)\)/gi, (_, column: string, head: string, list: string) => {
+    noteSendId(column);
+    return `${column}${head}${list.replace(/\d+/g, "'$&'")})`;
+  });
+
   // Test-send exclusion through _Job becomes a flag (bundle) or the send status (MC Next).
   sql = sql.replace(
     /(\s+AND\s+)?(?<!\bNOT\s+)EXISTS\s*\(\s*SELECT\s+1\s+FROM\s+"?_Job"?\s+(\w+)\s+WHERE\s+\2\.JobID\s*=\s*(\w+)\.JobID\s+AND\s+(?:ISNULL\s*\(\s*)?\2\.Category(?:\s*,\s*\uE000\d+\uE000\s*\))?\s*(?:!=|<>)\s*\uE000\d+\uE000\s*\)/gi,

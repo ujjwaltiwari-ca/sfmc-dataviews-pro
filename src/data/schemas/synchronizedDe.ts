@@ -36,7 +36,7 @@ export const synchronizedDeDataViews: DataViewTable[] = [
         isNullable: true,
         relatesTo: [rel('Account_Salesforce', 'Id')],
       }),
-      field('Email', 'Text', 'Primary email address — map to SubscriberKey in sends.', { length: 254 }),
+      field('Email', 'Text', 'Primary email address. Use the Contact Id as the subscriber key, not the email.', { length: 254, isNullable: true }),
       field('FirstName', 'Text', 'Contact first name.', { length: 80, isNullable: true }),
       field('LastName', 'Text', 'Contact last name.', { length: 80 }),
       field('Title', 'Text', 'Job title.', { length: 128, isNullable: true }),

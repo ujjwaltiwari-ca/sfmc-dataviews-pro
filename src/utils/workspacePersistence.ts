@@ -447,6 +447,15 @@ function urlNamesContent(searchParams: URLSearchParams): boolean {
   );
 }
 
+/**
+ * Until version 1.5 the builder could add an EventDate filter to views without that column.
+ * Drop such saved SQL so it is generated again from the selected tables.
+ */
+function dropKnownBrokenSql(sql: string | null): string | null {
+  const isGenerated = sql !== null && /^\s*(?:--|\/\*)[^\n]*\bSelected:/m.test(sql);
+  return isGenerated && /\b(?:WHERE|AND)\s+EventDate\s*>=\s*DATEADD/i.test(sql) ? null : sql;
+}
+
 function resolveStoredSandboxSql(
   searchParams: URLSearchParams,
 ): string | null {
@@ -506,7 +515,7 @@ export function hydrateWorkspaceState(
     resolvedEditorTab = 'templates';
   }
 
-  const resolvedSandboxSql = resolveStoredSandboxSql(searchParams);
+  const resolvedSandboxSql = dropKnownBrokenSql(resolveStoredSandboxSql(searchParams));
 
   if (resolvedSandboxSql) {
     resolvedEditorTab = 'live';

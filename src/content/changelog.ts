@@ -7,6 +7,19 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.5',
+    date: 'December 2026',
+    title: 'Second accuracy review: SQL builder defaults and copy checks',
+    highlights: [
+      'The 30-day filter is on by default, and it added an EventDate condition to views without that column, such as _Subscribers and _Journey. Marketing Cloud rejected that SQL. If you copied any, copy it again',
+      'The filter now uses each view’s own date column, for example CreateDateTime for SMS, and is skipped for views that hold current records',
+      'Copy checks now read the SQL in the editor. Before this, they could show a pass for a filter you had removed, or for a join on JobID alone',
+      'You can copy a query when one of your tables had to be left out of it',
+      'The Data 360 translator warns you when a query looks for a Marketing Cloud JobID, because those numbers do not exist in Data 360',
+      'Corrected two notes: journey emails show as EMAILV2, and synced contacts should use the Contact Id as the subscriber key, not the email address',
+    ],
+  },
+  {
     version: '1.4',
     date: 'December 2026',
     title: 'Accuracy review: corrections to queries and reference notes',

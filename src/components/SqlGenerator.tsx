@@ -675,6 +675,7 @@ export function SqlGenerator({
     userSelectedTables,
     architecture,
     filterAlias,
+    dateFilter,
     joinTables,
   } = generation;
 
@@ -685,10 +686,9 @@ export function SqlGenerator({
       assessSqlCopyReadiness({
         sql,
         selectedTableNames,
-        preferences: { limitPast30Days, excludeTestSends },
         disconnectedTables,
       }),
-    [sql, selectedTableNames, limitPast30Days, excludeTestSends, disconnectedTables],
+    [sql, selectedTableNames, disconnectedTables],
   );
 
   const copyValidation = useMemo(
@@ -735,6 +735,7 @@ export function SqlGenerator({
         baseSql,
         {
           limitPast30Days,
+          dateFilter,
           excludeTestSends,
           filterActiveSubscribersOnly:
             filterActiveSubscribersOnly && subscribersInJoinPath,
@@ -750,6 +751,7 @@ export function SqlGenerator({
     [
       baseSql,
       limitPast30Days,
+      dateFilter,
       excludeTestSends,
       filterActiveSubscribersOnly,
       subscribersInJoinPath,
@@ -998,7 +1000,7 @@ export function SqlGenerator({
     if (copyValidation.hasFail) {
       return;
     }
-    if (lacksTrackingViewDateLookback(sql) || copyValidation.hasWarn) {
+    if (lacksTrackingViewDateLookback(sql)) {
       setCopyWarningOpen(true);
       return;
     }
@@ -1362,9 +1364,7 @@ export function SqlGenerator({
                         id="limit-30-days"
                         label="Limit past 30 days"
                         description={formatUtilityPreview(
-                          filterAlias
-                            ? `${filterAlias}.EventDate >= DATEADD(day, -30, GETDATE())`
-                            : 'EventDate >= DATEADD(day, -30, GETDATE())',
+                          dateFilter ?? 'Not used here: these views hold current records, not dated events',
                         )}
                         checked={limitPast30Days}
                         onChange={(value) => onSandboxPreferencesChange({ limitPast30Days: value })}
@@ -1450,7 +1450,7 @@ export function SqlGenerator({
                             ? `AND ${jobIdFilterAlias}.JobID = '${
                                 campaignJobId.trim() || 'YOUR_ID'
                               }'`
-                            : `AND JobID = '${campaignJobId.trim() || 'YOUR_ID'}'`,
+                            : 'Not used here: this selection has no JobID',
                         )}
                       />
                     </div>
@@ -1562,7 +1562,6 @@ export function SqlGenerator({
                             <CopyValidationPanel
                               sql={sql}
                               selectedTableNames={selectedTableNames}
-                              preferences={{ limitPast30Days, excludeTestSends }}
                               disconnectedTables={disconnectedTables}
                             />
                           ) : null}

@@ -43,7 +43,7 @@ export const journeyDataViews: DataViewTable[] = [
         isNullable: true,
         relatesTo: JOURNEY_TRIGGER_SEND,
       }),
-      field('ActivityType', 'Text', 'Activity type (EMAIL, WAIT, SMS, etc.).', {
+      field('ActivityType', 'Text', 'Activity type. Emails show as EMAILV2, not EMAIL. Run SELECT DISTINCT to see yours.', {
         length: 512,
         isNullable: true,
       }),

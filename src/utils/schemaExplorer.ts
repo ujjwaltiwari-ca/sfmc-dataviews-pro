@@ -116,7 +116,7 @@ export function getJoinHintForField(
   if (ENGAGEMENT_QUADRINITY.has(fieldName)) {
     const trackingTables = ['_Sent', '_Open', '_Click', '_Bounce', '_Complaint', '_Unsubscribe'];
     if (trackingTables.includes(tableName)) {
-      return `${fieldName} is part of the engagement quadrinity — join tracking views on JobID, ListID, BatchID, and SubscriberID together.`;
+      return `${fieldName} is one of the four send keys. Join tracking views on JobID, ListID, BatchID, and SubscriberID together.`;
     }
   }
 

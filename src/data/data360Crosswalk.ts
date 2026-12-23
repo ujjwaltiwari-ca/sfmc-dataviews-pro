@@ -289,7 +289,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
   {
     view: '_JourneyActivity',
     status: 'bundle',
-    summary: 'Marketing Journey Activity',
+    summary: 'Market Journey Activity',
     dmos: [{ label: 'Market Journey Activity', apiName: 'ssot__MarketJourneyActivity__dlm' }],
     streams: ['SFMC Journey Activity'],
     notes: [

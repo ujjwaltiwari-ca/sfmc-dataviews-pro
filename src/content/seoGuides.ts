@@ -39,7 +39,7 @@ export const SEO_GUIDES: SeoGuide[] = [
         ],
       },
       {
-        heading: 'The engagement quadrinity',
+        heading: 'The four send keys',
         bullets: [
           'JobID — the send job',
           'ListID — the list or publication list used',
@@ -353,7 +353,7 @@ WHERE b.BounceCategory = 'Hard bounce'
     slug: 'engagement-four-key-grain',
     title: 'The Four-Key Engagement Grain in SFMC Tracking Views',
     metaDescription:
-      'Understand JobID, ListID, BatchID, and SubscriberID — the engagement quadrinity required for correct joins between _Sent, _Open, _Click, and _Bounce.',
+      'Understand JobID, ListID, BatchID, and SubscriberID — the four keys needed for correct joins between _Sent, _Open, _Click, and _Bounce.',
     category: 'Joins',
     readMinutes: 5,
     relatedViews: [
@@ -442,7 +442,6 @@ WHERE s.EventDate >= DATEADD(day, -14, GETDATE())
         heading: 'Operational notes',
         bullets: [
           'Replace the date window with your re-engagement lookback policy.',
-          'Consider IsUnique on _Open if you only care about first-open absence.',
           'Stage results to a DE before triggering a Journey entry event.',
         ],
       },

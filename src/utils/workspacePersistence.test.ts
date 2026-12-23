@@ -185,6 +185,15 @@ describe('a link wins over the last session', () => {
     expect(result.selectedTableNames).toEqual(['_Sent']);
   });
 
+  it('drops saved builder SQL that filters on a missing EventDate column', () => {
+    const broken = '/* Selected: _Subscribers */\nSELECT\n    sub.Status\nFROM\n    _Subscribers AS sub\nWHERE EventDate >= DATEADD(day, -30, GETDATE())';
+    store.set(WORKSPACE_STORAGE_KEYS.sandboxSql, encodeShareSql(broken)!);
+    expect(hydrateWorkspaceState(new URLSearchParams('')).initialSharedSql).toBeNull();
+    const own = 'SELECT JobID FROM _Open WHERE EventDate >= DATEADD(day, -30, GETDATE())';
+    store.set(WORKSPACE_STORAGE_KEYS.sandboxSql, encodeShareSql(own)!);
+    expect(hydrateWorkspaceState(new URLSearchParams('')).initialSharedSql).toBe(own);
+  });
+
   it('still restores the last session on the bare home page', () => {
     const result = hydrateWorkspaceState(new URLSearchParams(''));
     expect(result.selectedTableNames).toEqual(['_Job', '_Journey']);

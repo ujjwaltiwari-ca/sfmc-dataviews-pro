@@ -15,6 +15,7 @@ describe('applySqlUtilityFilters job id', () => {
       baseSql,
       {
         limitPast30Days: false,
+        dateFilter: null,
         excludeTestSends: false,
         filterActiveSubscribersOnly: false,
         filterByCampaignJobId: true,

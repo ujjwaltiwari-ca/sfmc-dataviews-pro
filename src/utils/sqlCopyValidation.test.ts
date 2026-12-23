@@ -22,7 +22,6 @@ describe('assessSqlCopyReadiness', () => {
     const items = assessSqlCopyReadiness({
       sql: 'SELECT JobID FROM _Sent ORDER BY EventDate DESC',
       selectedTableNames: ['_Sent'],
-      preferences: { limitPast30Days: true, excludeTestSends: true },
       disconnectedTables: [],
     });
     expect(items.find((item) => item.id === 'order-by-top')?.status).toBe('fail');

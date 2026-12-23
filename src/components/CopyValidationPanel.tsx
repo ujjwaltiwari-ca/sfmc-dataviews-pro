@@ -5,12 +5,10 @@ import {
   type CopyValidationItem,
   type CopyValidationStatus,
 } from '../utils/sqlCopyValidation';
-import type { SandboxPreferences } from '../utils/workspacePersistence';
 
 type CopyValidationPanelProps = {
   sql: string;
   selectedTableNames: readonly string[];
-  preferences: Pick<SandboxPreferences, 'limitPast30Days' | 'excludeTestSends'>;
   disconnectedTables: readonly string[];
 };
 
@@ -45,13 +43,11 @@ function ValidationRow({ item }: { item: CopyValidationItem }) {
 export function CopyValidationPanel({
   sql,
   selectedTableNames,
-  preferences,
   disconnectedTables,
 }: CopyValidationPanelProps) {
   const items = assessSqlCopyReadiness({
     sql,
     selectedTableNames,
-    preferences,
     disconnectedTables,
   });
   const summary = copyValidationSummary(items);

@@ -84,7 +84,7 @@ describe('query shapes that used to translate wrongly', () => {
 
   it('applies the action filter to both sides of an OR', () => {
     expect(flat('SELECT s.SubscriberKey FROM _Sent s WHERE s.JobID = 1 OR s.JobID = 2')).toContain(
-      'AND (s.ssot__BulkEmailMessageId__c = 1 OR s.ssot__BulkEmailMessageId__c = 2)',
+      "AND (s.ssot__BulkEmailMessageId__c = '1' OR s.ssot__BulkEmailMessageId__c = '2')",
     );
   });
 
@@ -123,6 +123,13 @@ describe('query shapes that used to translate wrongly', () => {
     const sql = flat('SELECT s.SubscriberKey FROM _Sent s WHERE s.JobID IN (SELECT TOP 5 j.JobID FROM _Job j ORDER BY j.SchedTime DESC)');
     expect(sql).not.toMatch(/\bTOP\b/);
     expect(sql).toContain('DESC LIMIT 5)');
+  });
+
+  it('quotes MCE numbers compared with text IDs and says to replace them', () => {
+    const result = translateMceSqlToData360('SELECT s.EventDate FROM _Sent s WHERE s.JobID = 123 AND s.JobID NOT IN (4, 5)');
+    expect(result.sql).toContain("= '123'");
+    expect(result.sql).toContain("NOT IN ('4', '5')");
+    expect(result.notes.some((note) => note.text.startsWith('JobID is compared'))).toBe(true);
   });
 
   it('warns when a column without an alias is ambiguous', () => {

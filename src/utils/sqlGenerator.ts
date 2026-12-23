@@ -50,10 +50,14 @@ export interface SqlGenerationResult {
   architecture: SqlArchitecture;
   /** Best alias for EventDate / test-send filters when present in the graph. */
   filterAlias: string | null;
+  /** The 30-day predicate for this selection, or null when no view in it records dated events. */
+  dateFilter: string | null;
 }
 
 export interface SqlUtilityFilterOptions {
   limitPast30Days: boolean;
+  /** From `SqlGenerationResult.dateFilter`. */
+  dateFilter: string | null;
   excludeTestSends: boolean;
   filterActiveSubscribersOnly: boolean;
   filterByCampaignJobId: boolean;
@@ -1399,7 +1403,7 @@ const HEAVY_TRACKING_VIEW_PATTERN =
  * Matches EventDate comparisons, BETWEEN, and DATEADD(...).
  */
 const DATE_LOOKBACK_PATTERN =
-  /\bEventDate\s*(?:>=|<=|<>|!=|<|>|=)\b|\bEventDate\s+BETWEEN\b|\bdateadd\s*\(/i;
+  /\bEventDate\s*(?:>=|<=|<|>|=)|\bEventDate\s+BETWEEN\b/i;
 
 /**
  * Returns true when SQL references heavy tracking views without a date lookback filter.
@@ -1438,12 +1442,37 @@ export function resolveFilterAlias(
   tables: DataViewTable[],
   fieldNames: string[],
 ): string | null {
-  const ordered = [...userSelected, ...joinTables.filter((name) => !userSelected.includes(name))];
+  const ordered = [...userSelected.filter((name) => joinTables.includes(name)), ...joinTables.filter((name) => !userSelected.includes(name))];
   for (const fieldName of fieldNames) {
     for (const tableName of ordered) {
       if (tableHasField(tableName, fieldName, tables)) {
         return tableToAlias(tableName);
       }
+    }
+  }
+  return null;
+}
+
+/** Event date column of each view that logs events. Other views hold current records. */
+const EVENT_DATE_FIELDS: readonly { field: string; isUtc?: boolean }[] = [
+  { field: 'EventDate' },
+  { field: 'TransactionTime' },
+  { field: 'CreateDateTime' },
+  { field: 'LogDate' },
+  { field: 'AutomationInstanceStartTime_UTC', isUtc: true },
+  { field: 'ActivityInstanceStartTime_UTC', isUtc: true },
+];
+
+/** Builds the 30-day predicate on a date column the selection really has. */
+export function buildDateFilter(
+  userSelected: string[],
+  joinTables: string[],
+  tables: DataViewTable[],
+): string | null {
+  for (const { field, isUtc } of EVENT_DATE_FIELDS) {
+    const alias = resolveFilterAlias(userSelected, joinTables, tables, [field]);
+    if (alias) {
+      return `${alias}.${field} >= DATEADD(day, -30, ${isUtc ? 'GETUTCDATE' : 'GETDATE'}())`;
     }
   }
   return null;
@@ -1541,12 +1570,8 @@ export function applySqlUtilityFilters(
 
   const predicates: string[] = [];
 
-  if (options.limitPast30Days) {
-    predicates.push(
-      filterAlias
-        ? `${filterAlias}.EventDate >= DATEADD(day, -30, GETDATE())`
-        : 'EventDate >= DATEADD(day, -30, GETDATE())',
-    );
+  if (options.limitPast30Days && options.dateFilter) {
+    predicates.push(options.dateFilter);
   }
 
   if (options.excludeTestSends) {
@@ -1569,17 +1594,13 @@ export function applySqlUtilityFilters(
     predicates.push(buildActiveSubscriberPredicate(keywordCase));
   }
 
-  if (applyJobIdFilter) {
+  if (applyJobIdFilter && options.jobIdFilterAlias) {
     const numericJobId = trimmedJobId.replace(/[^\d]/g, '');
     if (!numericJobId) {
       return baseSql;
     }
     const escapedJobId = numericJobId.replace(/'/g, "''");
-    predicates.push(
-      options.jobIdFilterAlias
-        ? `${options.jobIdFilterAlias}.JobID = '${escapedJobId}'`
-        : `JobID = '${escapedJobId}'`,
-    );
+    predicates.push(`${options.jobIdFilterAlias}.JobID = '${escapedJobId}'`);
   }
 
   return appendWherePredicates(baseSql, predicates);
@@ -1610,6 +1631,7 @@ export function generateSfmcSql(
         joinSteps: [],
       },
       filterAlias: null,
+      dateFilter: null,
     };
   }
 
@@ -1710,9 +1732,12 @@ export function generateSfmcSql(
     };
   });
 
+  /** Only the tables that really are in FROM or JOIN, so no filter can name a missing alias. */
+  const connectedTables = [rootTable, ...steps.map((step) => step.table)];
+
   const filterAlias = resolveFilterAlias(
     connectedSelection,
-    joinTables.filter((name) => !disconnectedTables.includes(name)),
+    connectedTables,
     tables,
     ['EventDate'],
   );
@@ -1723,7 +1748,7 @@ export function generateSfmcSql(
     isEmpty: false,
     userSelectedTables: userSelected,
     bridgingTables,
-    joinTables,
+    joinTables: connectedTables,
     disconnectedTables,
     architecture: {
       selectFields,
@@ -1732,5 +1757,6 @@ export function generateSfmcSql(
       joinSteps,
     },
     filterAlias,
+    dateFilter: buildDateFilter(connectedSelection, connectedTables, tables),
   };
 }
