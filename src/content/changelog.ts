@@ -17,6 +17,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       'You can copy a query when one of your tables had to be left out of it',
       'The Data 360 translator warns you when a query looks for a Marketing Cloud JobID, because those numbers do not exist in Data 360',
       'Corrected two notes: journey emails show as EMAILV2, and synced contacts should use the Contact Id as the subscriber key, not the email address',
+      'Checked every Data 360 field name against Salesforce’s reference. The SMS keyword now points to KeywordText, because KeywordTxt is deprecated',
     ],
   },
   {

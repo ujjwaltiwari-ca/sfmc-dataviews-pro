@@ -128,6 +128,9 @@ const BUNDLE_TARGETS: Record<string, ViewTarget> = {
     columns: {
       VersionID: { to: 'ssot__Id__c', note: 'One Marketing Journey row per journey version.' },
       JourneyName: { to: 'ssot__Name__c' },
+      JourneyStatus: { to: 'ssot__Status__c', note: 'Check the status values in your org before you filter on them.' },
+      VersionNumber: { to: 'ssot__VersionNumber__c' },
+      LastPublishedDate: { to: 'ssot__LastPublishedDate__c' },
     },
   },
   _JourneyActivity: {
@@ -138,6 +141,8 @@ const BUNDLE_TARGETS: Record<string, ViewTarget> = {
         to: 'ssot__Id__c',
         note: 'Email Engagement rows point at this ID, which replaces the TriggererSendDefinitionObjectID join.',
       },
+      ActivityName: { to: 'ssot__Name__c' },
+      ActivityType: { to: 'ssot__TypeName__c', note: 'Check the type values in your org before you filter on them.' },
     },
   },
   _SMSMessageTracking: {
@@ -147,6 +152,7 @@ const BUNDLE_TARGETS: Record<string, ViewTarget> = {
       SubscriberKey: { to: 'ssot__IndividualId__c' },
       ActionDateTime: { to: 'ssot__EngagementDateTm__c', note: 'Delivery and send times both become the engagement date. Filter by action to tell them apart.' },
       CreateDateTime: { to: 'ssot__EngagementDateTm__c' },
+      KeywordID: { to: 'ssot__KeywordText__c', note: 'Holds the keyword text, not the MCE keyword ID.' },
     },
   },
   _MobileAddress: { dmo: 'ssot__ContactPointPhone__dlm', label: 'Contact Point Phone', columns: {} },

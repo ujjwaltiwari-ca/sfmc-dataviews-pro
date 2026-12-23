@@ -15,7 +15,7 @@ export const journeyDataViews: DataViewTable[] = [
       field('CreatedDate', 'Date', 'Version creation date.'),
       field('LastPublishedDate', 'Date', 'Last published date.', { isNullable: true }),
       field('ModifiedDate', 'Date', 'Last modified date.'),
-      field('JourneyStatus', 'Text', 'Running mode: Draft, Running, Finishing, Stopped.', {
+      field('JourneyStatus', 'Text', 'Running mode: Draft, Running, Finishing, Stopped, Deleted.', {
         length: 100,
       }),
     ],
@@ -43,7 +43,7 @@ export const journeyDataViews: DataViewTable[] = [
         isNullable: true,
         relatesTo: JOURNEY_TRIGGER_SEND,
       }),
-      field('ActivityType', 'Text', 'Activity type. Emails show as EMAILV2, not EMAIL. Run SELECT DISTINCT to see yours.', {
+      field('ActivityType', 'Text', 'Activity type. Emails show as EMAILV2, SMS as SMSSYNC and decision splits as MULTICRITERIADECISION. Can be empty. Run SELECT DISTINCT to see yours.', {
         length: 512,
         isNullable: true,
       }),

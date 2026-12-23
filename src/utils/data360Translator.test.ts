@@ -125,6 +125,14 @@ describe('query shapes that used to translate wrongly', () => {
     expect(sql).toContain('DESC LIMIT 5)');
   });
 
+  it('maps journey columns and never uses the deprecated keyword field', () => {
+    const journey = translateMceSqlToData360("SELECT j.JourneyName, j.VersionNumber FROM _Journey j WHERE j.JourneyStatus = 'Running'", 'bundle').sql;
+    expect(journey).toContain("j.ssot__Status__c = 'Running'");
+    expect(journey).toContain('j.ssot__VersionNumber__c');
+    const sms = translateMceSqlToData360('SELECT t.KeywordID FROM _SMSMessageTracking t', 'bundle').sql;
+    expect(sms).toContain('ssot__KeywordText__c');
+  });
+
   it('quotes MCE numbers compared with text IDs and says to replace them', () => {
     const result = translateMceSqlToData360('SELECT s.EventDate FROM _Sent s WHERE s.JobID = 123 AND s.JobID NOT IN (4, 5)');
     expect(result.sql).toContain("= '123'");

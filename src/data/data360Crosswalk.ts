@@ -44,11 +44,11 @@ export interface CrosswalkEntry {
 }
 
 export const DATA360_REVIEWED = 'December 2026';
-export const DATA360_REVIEWED_ISO = '2026-12-12';
+export const DATA360_REVIEWED_ISO = '2026-12-23';
 
 /** What was checked against a live org, and what wasn't. */
 export const DATA360_VERIFICATION =
-  'Object names were checked in a live Marketing Cloud Next org on 12 December 2026, and the worked examples on the translator page ran there without errors. Other translations have not been run, so test yours in Query Editor. Field names for the MCE connector come from Salesforce’s Data 360 DMO reference: in Marketing Cloud Next, Email Engagement uses different fields (Bulk Email Message instead of Engagement Publication, a send status instead of Is Test Send, Flow Element Run instead of Market Journey Activity). Action values come from Salesforce documentation.';
+  'Object names were checked in a live Marketing Cloud Next org on 12 December 2026, and the worked examples on the translator page ran there without errors. Other translations have not been run, so test yours in Query Editor. Field API names were checked against Salesforce’s Data 360 DMO reference on 23 December 2026. The two models differ: in Marketing Cloud Next, Email Engagement uses different fields (Bulk Email Message instead of Engagement Publication, a send status instead of Is Test Send, Flow Element Run instead of Market Journey Activity). Action values come from Salesforce documentation.';
 
 /** How email engagement differs in a Marketing Cloud Next org (checked in a live org). */
 const MC_NEXT_EMAIL_NOTE =
@@ -294,6 +294,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
     streams: ['SFMC Journey Activity'],
     notes: [
       'Email Engagement rows carry a Market Journey Activity reference, which replaces the _Sent.TriggererSendDefinitionObjectID → JourneyActivityObjectID join.',
+      'Salesforce’s mapping page calls this object Marketing Journey Activity, and a separate object has that name (ssot__MarketingJourneyActivity__dlm). The mapped fields match Market Journey Activity. Check which one has rows in your org.',
     ],
   },
   {
@@ -309,7 +310,7 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
       { mce: 'MessageID', d360: 'Engagement Asset' },
       { mce: 'ConversationID', d360: 'Session' },
       { mce: 'IsValid', d360: 'Is Valid' },
-      { mce: 'KeywordID', d360: 'Keyword Text (ssot__KeywordTxt__c)', note: 'The bundle carries the keyword text, not the MCE keyword ID.' },
+      { mce: 'KeywordID', d360: 'Keyword Text (ssot__KeywordText__c)', note: 'Holds the keyword text, not the MCE keyword ID. ssot__KeywordTxt__c is the deprecated version of this field.' },
     ],
   },
   {

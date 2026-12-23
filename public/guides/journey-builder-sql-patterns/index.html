@@ -210,7 +210,7 @@ ORDER BY Recipients DESC</code></pre>
 <section>
   <h2>Common pitfalls</h2>
   
-  <ul><li>Journey versions rotate — filter on the active VersionID or recent CreatedDate when journeys are re-published.</li><li>Non-email activities (WAIT, DECISION) will not join to _Sent — filter ActivityType or expect null send rows.</li><li>Journey data is BU-scoped to where the journey was built.</li></ul>
+  <ul><li>Journey versions rotate — filter on the active VersionID or recent CreatedDate when journeys are re-published.</li><li>Non-email activities (such as WAIT or MULTICRITERIADECISION) will not join to _Sent — filter ActivityType or expect null send rows.</li><li>Journey data is BU-scoped to where the journey was built.</li></ul>
   
 </section>
       <div class="actions">

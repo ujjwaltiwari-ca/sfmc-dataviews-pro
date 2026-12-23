@@ -63,7 +63,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
     'Join _Subscribers on SubscriberID for global lifecycle dates and email address.',
   ],
   _JourneyActivity: [
-    'Only email activities populate JourneyActivityObjectID — WAIT and DECISION nodes will not join to _Sent.',
+    'Only email activities populate JourneyActivityObjectID — WAIT and MULTICRITERIADECISION steps will not join to _Sent.',
     'Filter ActivityType when building send attribution queries to avoid null join rows.',
     'JourneyActivityObjectID maps to TriggererSendDefinitionObjectID on _Sent and _Job.',
   ],
