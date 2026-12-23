@@ -225,7 +225,7 @@ export function CommandToolbar({
                 aria-pressed={buContext === 'child'}
                 onClick={() => onBuContextChange('child')}
               >
-                Child BU
+                This BU
               </button>
               <button
                 type="button"
@@ -233,7 +233,7 @@ export function CommandToolbar({
                 aria-pressed={buContext === 'enterprise'}
                 onClick={() => onBuContextChange('enterprise')}
               >
-                Enterprise BU
+                Parent (Ent.)
               </button>
             </div>
           ) : null}

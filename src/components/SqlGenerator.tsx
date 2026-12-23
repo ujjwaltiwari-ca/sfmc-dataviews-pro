@@ -48,7 +48,6 @@ import {
   getUniqueEventTablesInJoinGraph,
   resolveFilterAlias,
   tableToAlias,
-  suggestBridgeTable,
   UNIQUE_EVENT_FILTER_INACTIVE_HINT,
   lacksTrackingViewDateLookback,
   stripLeadingSqlComments,
@@ -879,15 +878,6 @@ export function SqlGenerator({
     [onSqlChange, onSandboxPreferencesChange],
   );
 
-  const disconnectedWarnings = useMemo(
-    () =>
-      disconnectedTables.map((tableName) => ({
-        tableName,
-        bridge: suggestBridgeTable(tableName, joinTables, schema),
-      })),
-    [disconnectedTables, joinTables, schema],
-  );
-
   const pathfinderAutoSyncActive =
     editorTab === 'live' && selectedTableNames.length > 0 && !preserveSql;
   const isSqlEditorReadOnly = showTemplateParametersPanel;
@@ -1091,7 +1081,7 @@ export function SqlGenerator({
           <div
             className={`flex shrink-0 gap-3 border-b border-slate-100 dark:border-slate-800/80 ${
               isExpanded
-                ? 'items-center justify-between py-3'
+                ? 'flex-col justify-between py-3 sm:flex-row sm:items-center'
                 : 'min-h-[72px] flex-col justify-center py-2 sm:flex-row sm:items-center sm:justify-between sm:py-3'
             }`}
           >
@@ -1216,9 +1206,9 @@ export function SqlGenerator({
 
           {isExpanded && (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-2 pt-2">
-              {disconnectedWarnings.length > 0 ? (
+              {disconnectedTables.length > 0 ? (
                 <div className="mx-0 mb-3 space-y-2">
-                  {disconnectedWarnings.map(({ tableName, bridge }) => (
+                  {disconnectedTables.map((tableName) => (
                     <div
                       key={tableName}
                       className="flex items-start gap-2 rounded-xl border border-amber-200/80 bg-amber-50/90 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100"
@@ -1226,10 +1216,8 @@ export function SqlGenerator({
                     >
                       <Route className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                       <p>
-                        <span className="font-mono font-semibold">{tableName}</span> can&apos;t be
-                        connected to the current join path. Try adding{' '}
-                        <span className="font-mono font-semibold">{bridge ?? '_Subscribers'}</span>{' '}
-                        to your selection.
+                        <span className="font-mono font-semibold">{tableName}</span> has no reliable
+                        join to your other tables, so it&apos;s left out of the SQL. Query it on its own.
                       </p>
                     </div>
                   ))}

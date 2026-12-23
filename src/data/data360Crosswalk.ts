@@ -48,7 +48,7 @@ export const DATA360_REVIEWED_ISO = '2026-12-12';
 
 /** What was checked against a live org, and what wasn't. */
 export const DATA360_VERIFICATION =
-  'Object names were checked in a live Marketing Cloud Next org on 12 December 2026, and every query the translator writes for Marketing Cloud Next was run there. Field names for the MCE connector come from Salesforce’s Data 360 DMO reference: in Marketing Cloud Next, Email Engagement uses different fields (Bulk Email Message instead of Engagement Publication, a send status instead of Is Test Send, Flow Element Run instead of Market Journey Activity). Action values come from Salesforce documentation.';
+  'Object names were checked in a live Marketing Cloud Next org on 12 December 2026, and the worked examples on the translator page ran there without errors. Other translations have not been run, so test yours in Query Editor. Field names for the MCE connector come from Salesforce’s Data 360 DMO reference: in Marketing Cloud Next, Email Engagement uses different fields (Bulk Email Message instead of Engagement Publication, a send status instead of Is Test Send, Flow Element Run instead of Market Journey Activity). Action values come from Salesforce documentation.';
 
 /** How email engagement differs in a Marketing Cloud Next org (checked in a live org). */
 const MC_NEXT_EMAIL_NOTE =
@@ -390,10 +390,10 @@ export const DATA360_CROSSWALK: CrosswalkEntry[] = [
   {
     view: '_ListSubscribers',
     status: 'none',
-    summary: 'Lists become segments',
+    summary: 'Segments and communication subscriptions',
     dmos: [],
     notes: [
-      'Data 360 and MC Next have no publication lists. Rebuild list membership as segments, and carry list-level opt-outs into your consent model.',
+      'MC Next has no publication lists. Rebuild list membership as segments. The closest thing to a list-level opt-in is a communication subscription, which stores consent for each contact point and channel.',
     ],
   },
   {

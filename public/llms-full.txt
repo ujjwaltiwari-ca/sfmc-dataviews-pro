@@ -38,17 +38,17 @@ Ujjwal created DataViews.pro as an open experimentation and learning project to 
 The platform indexes **31 SFMC system Data Views** across subscribers, sending, tracking, journeys, automation, mobile, and social categories.
 
 ### Subscribers & Lists
-- `_Subscribers` — Active subscriber records, status, and tracking attributes
-- `_EnterpriseAttribute` — Enterprise-level subscriber profile attributes
+- `_Subscribers` — All Subscribers list: status, email address and lifecycle dates. In a child business unit use Ent._Subscribers to read everyone
+- `_EnterpriseAttribute` — Profile attributes, stored in the parent account
 - `_ListSubscribers` — List membership and subscriber-list relationships
 
 ### Subscription & Unsubscribe
-- `_BusinessUnitUnsubscribes` — Business-unit-level unsubscribe events
-- `_Unsubscribe` — Global unsubscribe tracking
+- `_BusinessUnitUnsubscribes` — Contacts currently unsubscribed from a business unit (a snapshot). Date column is UnsubDateUTC
+- `_Unsubscribe` — Unsubscribe events tied to a send, kept 6 months. For global status use _Subscribers.Status
 
 ### Sending
 - `_Job` — Email send job metadata, scheduling, and delivery timestamps
-- `_Sent` — Individual subscriber send execution records
+- `_Sent` — Who was sent what and when, kept 6 months. It has no EmailName column: join _Job on JobID
 - `_ReconcilableDispositionView` — Reconcilable send disposition data
 
 ### Tracking
@@ -64,14 +64,16 @@ The platform indexes **31 SFMC system Data Views** across subscribers, sending, 
 - `_JourneyActivity` — Individual journey canvas activity nodes
 
 ### Automation Studio
-- `_AutomationInstance` — Automation run instances
-- `_AutomationActivityInstance` — Individual automation activity executions
+- `_AutomationInstance` — Automation runs, 6 months, UTC. Count DISTINCT AutomationInstanceID
+- `_AutomationActivityInstance` — Activities within each run, 6 months, UTC
 
 ### Mobile (SMS)
 - `_SMSMessageTracking` — SMS message delivery and tracking
 - `_SMSSubscriptionLog` — SMS subscription change log
 - `_UndeliverableSMS` — Undeliverable SMS records
 - `_MobileAddress` — Mobile address records
+- `_MobileSubscription` — Current SMS keyword subscriptions
+- `_ChatMessagingSubscription` — WhatsApp and chat channel subscriptions
 
 ### Mobile Push
 - `_PushAddress` — Push notification device addresses
@@ -86,7 +88,7 @@ The platform indexes **31 SFMC system Data Views** across subscribers, sending, 
 - `_SocialNetworkTracking` — Social network engagement events
 
 ### Other
-- `_Coupon` — Coupon redemption tracking
+- `_Coupon` — Coupon definitions, not redemptions
 
 ---
 
@@ -112,7 +114,7 @@ Engineered with the assistance of **Gemini** and **Cursor AI**. System prompts a
 
 ## Release Status
 
-**Version 1.2 (December 2026)** — Schema reference pages at `/views/`, practitioner guides at `/guides/`, and the Data 360 crosswalk at `/data-360/` are publicly available. Feedback welcome via LinkedIn or the architect's website.
+**Version 1.4 (December 2026)** — Schema reference pages at `/views/`, practitioner guides at `/guides/`, and the Data 360 crosswalk at `/data-360/` are publicly available. Feedback welcome via LinkedIn or the architect's website.
 
 ## Data 360 crosswalk
 

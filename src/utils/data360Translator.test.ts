@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { translateMceSqlToData360 } from './data360Translator';
+import { sfmcQueryTemplates } from '../data/queryTemplates';
 
 const SENT_OPEN = `SELECT s.SubscriberKey, s.EventDate AS SentEventDate, o.EventDate AS OpenEventDate
 FROM _Sent AS s
@@ -75,5 +76,66 @@ describe('T-SQL function rewrites (checked in a live MC Next org)', () => {
     expect(sql).toContain("CAST('5' AS INT) AS i");
     expect(sql).toContain('CASE WHEN s.ssot__EngagementDateTm__c > CURRENT_TIMESTAMP THEN 1 ELSE 0 END AS f');
     expect(sql).toContain("POSITION('@' IN s.ssot__IndividualId__c) AS p");
+  });
+});
+
+describe('query shapes that used to translate wrongly', () => {
+  const flat = (sql: string) => translateMceSqlToData360(sql).sql.replace(/\s+/g, ' ');
+
+  it('applies the action filter to both sides of an OR', () => {
+    expect(flat('SELECT s.SubscriberKey FROM _Sent s WHERE s.JobID = 1 OR s.JobID = 2')).toContain(
+      'AND (s.ssot__BulkEmailMessageId__c = 1 OR s.ssot__BulkEmailMessageId__c = 2)',
+    );
+  });
+
+  it('keeps each filter in its own UNION branch', () => {
+    const [first, second] = flat('SELECT SubscriberKey FROM _Open UNION ALL SELECT SubscriberKey FROM _Click').split('UNION ALL');
+    expect(first).toContain("'OPEN'");
+    expect(first).not.toContain("'CLICK'");
+    expect(second).toContain("'CLICK'");
+    expect(second).not.toContain("'OPEN'");
+    expect(second).toContain('SELECT ssot__IndividualId__c');
+  });
+
+  it('keeps derived table column names that the outer query reads', () => {
+    const sql = flat('SELECT x.SubscriberKey FROM (SELECT o.SubscriberKey FROM _Open o) x');
+    expect(sql).toContain('SELECT x.SubscriberKey FROM');
+    expect(sql).toContain('o.ssot__IndividualId__c AS SubscriberKey');
+  });
+
+  it('reads an alias reused by a derived table as the derived table', () => {
+    const sql = flat('SELECT b.EventDate FROM _Subscribers sub LEFT JOIN (SELECT SubscriberKey, EventDate FROM _Bounce) b ON sub.SubscriberKey = b.SubscriberKey');
+    expect(sql).toContain('SELECT b.EventDate FROM');
+    expect(sql).toContain('ON sub.ssot__Id__c = b.SubscriberKey');
+  });
+
+  it('never turns NOT EXISTS on _Job into a false condition', () => {
+    const sql = flat("SELECT s.SubscriberKey FROM _Sent s WHERE NOT EXISTS (SELECT 1 FROM _Job j WHERE j.JobID = s.JobID AND j.Category <> 'x')");
+    expect(sql).toContain('NOT EXISTS (SELECT 1 FROM ssot__BulkEmailMessage__dlm j');
+  });
+
+  it('puts the action filter after a date function in a join, not inside it', () => {
+    const sql = flat('SELECT s.JobID FROM _Sent s LEFT JOIN _Open o ON s.JobID = o.JobID AND o.EventDate >= DATEADD(day, -30, GETDATE())');
+    expect(sql).toContain("CURRENT_TIMESTAMP - INTERVAL '30' DAY AND o.ssot__EngagementChannelActionId__c = 'OPEN'");
+  });
+
+  it('rewrites TOP inside a subquery', () => {
+    const sql = flat('SELECT s.SubscriberKey FROM _Sent s WHERE s.JobID IN (SELECT TOP 5 j.JobID FROM _Job j ORDER BY j.SchedTime DESC)');
+    expect(sql).not.toMatch(/\bTOP\b/);
+    expect(sql).toContain('DESC LIMIT 5)');
+  });
+
+  it('warns when a column without an alias is ambiguous', () => {
+    const result = translateMceSqlToData360('SELECT EventDate FROM _Sent s JOIN _Open o ON s.JobID = o.JobID');
+    expect(result.notes.some((note) => note.text.startsWith('EventDate has no table alias'))).toBe(true);
+  });
+
+  it.each(sfmcQueryTemplates.map((template) => [template.id, template.sql] as const))('template %s keeps its shape', (_id, sql) => {
+    for (const target of ['next', 'bundle'] as const) {
+      const result = translateMceSqlToData360(sql, target);
+      if (result.isEmpty) continue;
+      expect(result.sql.split('(').length).toBe(result.sql.split(')').length);
+      expect(result.sql).not.toMatch(/\bTOP\b|GETDATE|DATEADD|[\uE000\uE001]/);
+    }
   });
 });

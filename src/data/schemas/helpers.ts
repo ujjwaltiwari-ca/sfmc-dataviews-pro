@@ -54,10 +54,7 @@ export const JOURNEY_TRIGGER_SEND: FieldRelation[] = [
   rel('_Open', 'TriggererSendDefinitionObjectID'),
   rel('_Click', 'TriggererSendDefinitionObjectID'),
   rel('_Bounce', 'TriggererSendDefinitionObjectID'),
-  rel('_Unsubscribe', 'TriggererSendDefinitionObjectID'),
-  rel('_Complaint', 'TriggererSendDefinitionObjectID'),
   rel('_FTAF', 'TriggererSendDefinitionObjectID'),
-  rel('_SurveyResponse', 'TriggererSendDefinitionObjectID'),
 ];
 
 /** Automation run instance. */

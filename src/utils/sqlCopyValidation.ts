@@ -39,7 +39,7 @@ export function sqlHasOrderByWithoutTop(sql: string): boolean {
   if (!/\bORDER\s+BY\b/i.test(sql)) {
     return false;
   }
-  const withoutLineComments = sql.replace(/--[^\n\r]*/g, '');
+  const withoutLineComments = sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n\r]*/g, '');
   const selectMatch = withoutLineComments.match(/\bSELECT\b([\s\S]*?)\bFROM\b/i);
   if (!selectMatch) {
     return true;
@@ -141,8 +141,8 @@ export function assessSqlCopyReadiness(input: {
     items.push({
       id: 'order-by-top',
       label: 'ORDER BY uses SELECT TOP',
-      status: 'warn',
-      detail: 'Query Studio requires SELECT TOP N when using ORDER BY (e.g. SELECT TOP 200)',
+      status: 'fail',
+      detail: 'Marketing Cloud rejects ORDER BY without TOP. Add a limit, such as SELECT TOP 200',
     });
   }
 

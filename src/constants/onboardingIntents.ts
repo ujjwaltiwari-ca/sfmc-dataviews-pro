@@ -14,9 +14,9 @@ export type OnboardingIntent = {
 export const ONBOARDING_INTENTS: OnboardingIntent[] = [
   {
     id: 'find-subscriber',
-    title: 'Find a subscriber',
+    title: 'Find hard bounces',
     description:
-      'Locate suppressed or bounced subscribers — the first step after a large send or list import.',
+      'See who hard bounced in the last 30 days and why. Useful after a large send or a list import.',
     segment: 'core',
     tableNames: ['_Subscribers', '_Bounce'],
     templateId: 'recent-hard-bounces',
@@ -34,7 +34,7 @@ export const ONBOARDING_INTENTS: OnboardingIntent[] = [
     id: 'audit-journey',
     title: 'Audit a journey',
     description:
-      'Review running and draft journeys with version metadata for governance and cleanup.',
+      'List running and draft journeys with their version and last change.',
     segment: 'core',
     tableNames: ['_Journey'],
     templateId: 'journey-entry-audit',

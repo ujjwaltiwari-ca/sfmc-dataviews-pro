@@ -10,7 +10,7 @@
 - **Architect**: Ujjwal Tiwari — Senior Salesforce Platform Architect, Waterloo, Ontario, Canada
 - **Website**: https://ujjwaltiwari.com
 - **Scope**: 31 core SFMC marketing data views including _Subscribers, _Job, _Sent, _Open, _Click, _Bounce, _Journey, and Mobile Push views
-- **Status**: Version 1.2 (December 2026)
+- **Status**: Version 1.4 (December 2026). Every template and guide query was accepted by a live Marketing Cloud account on 23 December 2026
 
 ## Full documentation
 

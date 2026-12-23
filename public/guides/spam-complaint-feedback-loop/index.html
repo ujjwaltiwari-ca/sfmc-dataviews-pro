@@ -184,29 +184,32 @@
       <p class="meta muted">5 min read · SFMC SQL practitioner guide</p>
       <section>
   <h2>What _Complaint captures</h2>
-  <p>_Complaint records spam feedback loop (FBL) events from participating ISPs. A complaint typically triggers an automatic unsubscribe and hurts sender reputation.</p>
+  <p>_Complaint records spam reports that mailbox providers send back through a feedback loop. Marketing Cloud also unsubscribes the person who complained.</p>
 <p>Complaint rate is a key deliverability KPI — most senders target well below 0.1% of sends.</p>
   
   
 </section>
 <section>
   <h2>Complaints by send job</h2>
+  <p>The LEFT JOIN matters. An INNER JOIN keeps only the people who complained, so the recipient count would match the complaint count and every rate would be 100%.</p>
+<p>Gmail does not send individual complaints back, so Gmail recipients never appear in _Complaint. Use Google Postmaster Tools for those.</p>
   
-  
-  <pre><code>SELECT
+  <pre><code>SELECT TOP 200
   s.JobID,
   j.EmailName,
-  COUNT(DISTINCT c.SubscriberKey) AS Complaints,
-  COUNT(DISTINCT s.SubscriberKey) AS Sends
+  COUNT(DISTINCT c.SubscriberID) AS Complaints,
+  COUNT(DISTINCT s.SubscriberID) AS Recipients,
+  COUNT(DISTINCT c.SubscriberID) * 100.0 / COUNT(DISTINCT s.SubscriberID) AS ComplaintRatePct
 FROM _Sent s
-INNER JOIN _Complaint c
+LEFT JOIN _Complaint c
   ON s.JobID = c.JobID
   AND s.ListID = c.ListID
   AND s.BatchID = c.BatchID
   AND s.SubscriberID = c.SubscriberID
 INNER JOIN _Job j ON s.JobID = j.JobID
-WHERE c.EventDate &gt;= DATEADD(day, -30, GETDATE())
+WHERE s.EventDate &gt;= DATEADD(day, -30, GETDATE())
 GROUP BY s.JobID, j.EmailName
+HAVING COUNT(DISTINCT c.SubscriberID) &gt; 0
 ORDER BY Complaints DESC</code></pre>
 </section>
 <section>
@@ -223,7 +226,7 @@ ORDER BY Complaints DESC</code></pre>
     </article>
   
     <footer class="disclaimer muted" role="contentinfo">
-    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-12. Field names checked against a live Marketing Cloud account in December 2026. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
+    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-23. On 23 December 2026, Marketing Cloud accepted every column of 30 of the 31 data views, all 28 templates and every guide query in a live account. _ReconcilableDispositionView is not available in that account, so it follows Salesforce documentation only. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
   </footer>
   </div>
 </body>

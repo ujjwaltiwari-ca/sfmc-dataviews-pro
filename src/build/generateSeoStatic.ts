@@ -78,6 +78,13 @@ function templatesForTable(tableName: string) {
   return sfmcQueryTemplates.filter((template) => pattern.test(template.sql)).slice(0, 6);
 }
 
+function retentionNote(retention: string): string {
+  if (retention === 'Current records') return 'Shows the current state of each record, not a history of changes.';
+  if (retention === 'Indefinite') return 'Salesforce keeps this data indefinitely, so always filter by date.';
+  if (retention === 'Over 6 months') return 'Salesforce documents more than 6 months of data here.';
+  return `Rows are kept for ${retention}.`;
+}
+
 function renderPractitionerSections(
   table: DataViewTable,
   tablesByName: Map<string, DataViewTable>,
@@ -86,7 +93,7 @@ function renderPractitionerSections(
   const retention = getTableRetention(table.name);
   const limitations = getKnownLimitations(table.name);
   const notes = [
-    ...(retention ? [`Rows are kept for ${retention === 'Indefinite' ? 'as long as the record exists' : `about ${retention}`}.`] : []),
+    ...(retention ? [retentionNote(retention)] : []),
     ...limitations,
   ];
   const notesHtml = notes.length

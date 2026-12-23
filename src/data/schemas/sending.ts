@@ -71,7 +71,7 @@ export const sendingDataViews: DataViewTable[] = [
   {
     name: '_ReconcilableDispositionView',
     description:
-      'Final delivery disposition for transactional sends using Sendable Reconcilable Data Extension template. Requires transactional reconciliation configuration.',
+      'Final delivery disposition for transactional sends using the Sendable Reconcilable data extension template. Seven-day retention. Requires transactional reconciliation configuration.',
     category: 'Sending',
     fields: [
       field('JobId', 'Number', 'Email or SMS job ID.', {
@@ -94,7 +94,7 @@ export const sendingDataViews: DataViewTable[] = [
       }),
       field('ErrorCodeID', 'Number', 'Error code ID when not delivered.', { isNullable: true }),
       field('ErrorName', 'Text', 'Error name.', { length: 255, isNullable: true }),
-      field('ErrorDescription', 'Text', 'Error description.', { length: 500, isNullable: true }),
+      field('ExpirationTime', 'Date', 'Time the message expires.', { isNullable: true }),
       field('StartTime', 'Date', 'Transactional message trigger datetime.'),
     ],
   },

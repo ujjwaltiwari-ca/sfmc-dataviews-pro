@@ -20,6 +20,7 @@ export const mobileDataViews: DataViewTable[] = [
       field('MID', 'Number', 'Business Unit MID.', { isNullable: true }),
       field('Mobile', 'Text', 'Subscriber mobile number.', { length: 15 }),
       field('MessageID', 'Number', 'Mobile message ID.'),
+      field('MessageTypeID', 'Number', 'Message type for the tracking record. 0 when undefined.'),
       field('KeywordID', 'Text', 'Keyword GUID.', { length: 36, isNullable: true }),
       field('CodeID', 'Text', 'SMS code GUID.', { length: 36, isNullable: true }),
       field('ConversationID', 'Text', 'Legacy conversation ID; usually null.', {
@@ -39,6 +40,8 @@ export const mobileDataViews: DataViewTable[] = [
       field('CreateDateTime', 'Date', 'Record creation timestamp.'),
       field('ModifiedDateTime', 'Date', 'Record modification timestamp.'),
       field('ActionDateTime', 'Date', 'Delivery or non-delivery event timestamp.'),
+      field('SendDateTime', 'Date', 'Time the message was passed to the aggregator.', { isNullable: true }),
+      field('DeliveredDateTime', 'Date', 'Time the delivery event arrived. Only set for delivered messages.', { isNullable: true }),
       field('MessageText', 'Text', 'Message body text.', { length: 160, isNullable: true }),
       field('IsTest', 'Boolean', 'Test message flag.'),
       field('MobileMessageRecurrenceID', 'Number', 'Recurrence schedule ID.', { isNullable: true }),

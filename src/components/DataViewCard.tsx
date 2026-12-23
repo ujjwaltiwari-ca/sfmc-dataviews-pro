@@ -324,7 +324,7 @@ export function DataViewCard({
             {retentionPeriod ? (
               <span
                 className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold ${
-                  retentionPeriod === 'Indefinite'
+                  ['Indefinite', 'Current records', 'Over 6 months'].includes(retentionPeriod)
                     ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200/80 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800/60'
                     : 'bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200/80 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700/60'
                 }`}

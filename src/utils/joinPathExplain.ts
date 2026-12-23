@@ -1,7 +1,7 @@
 import type { DataViewTable } from '../data/sfmcSchema';
 import { sfmcDataViews } from '../data/sfmcSchema';
 import type { SqlJoinStepDetail } from './sqlGenerator';
-import { bfsShortestPath, buildSchemaAdjacency } from './sqlGenerator';
+import { buildSchemaAdjacency, findJoinPath } from './sqlGenerator';
 
 /** One-sentence explanation for why Pathfinder inserted a bridge table. */
 export function explainBridgeTable(
@@ -21,7 +21,7 @@ export function explainBridgeTable(
       if (source === target) {
         continue;
       }
-      const path = bfsShortestPath(source, target, graph);
+      const path = findJoinPath(source, target, graph, new Set(userSelected));
       if (path && path.includes(bridgeTable) && path.length > 2) {
         return `Pathfinder routed ${source} → ${target} through ${bridgeTable} — no direct join key links your selection.`;
       }

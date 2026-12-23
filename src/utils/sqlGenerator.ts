@@ -202,6 +202,14 @@ function applyKeywordCaseToLine(line: string, keywordCase: SqlKeywordCase): stri
       break;
     }
 
+    if (line.startsWith('/*', index)) {
+      const close = line.indexOf('*/', index + 2);
+      const end = close === -1 ? line.length : close + 2;
+      result += line.slice(index, end);
+      index = end;
+      continue;
+    }
+
     if (line[index] === "'") {
       let end = index + 1;
       while (end < line.length && line[end] !== "'") {
@@ -245,8 +253,6 @@ export function applySqlKeywordCase(sql: string, keywordCase: SqlKeywordCase): s
     .join('\n');
 }
 
-const SCAFFOLD_DIVIDER = '-- ========================================================';
-
 function formatScaffoldingProse(text: string, keywordCase: SqlKeywordCase): string {
   return keywordCase === 'upper' ? text.toUpperCase() : text.toLowerCase();
 }
@@ -261,19 +267,18 @@ export function buildTargetDeScaffolding(
   const targetLabel = formatScaffoldingProse('Target Object', keywordCase);
   const actionLabel = formatScaffoldingProse('Action Type', keywordCase);
   const actionValue = formatScaffoldingProse('Update / Overwrite', keywordCase);
-  const schemaLabel = formatScaffoldingProse('Required Field Binding Schema', keywordCase);
-  const primaryKeyNote = formatScaffoldingProse('Mark As Primary Key', keywordCase);
+  const fieldsNote = formatScaffoldingProse('Fields: one per column in the SELECT, same names', keywordCase);
+  const keyNote = formatScaffoldingProse(
+    'Primary key: only columns that are unique per row together. Leave it off if you overwrite',
+    keywordCase,
+  );
 
   return [
-    SCAFFOLD_DIVIDER,
-    `-- ${title}`,
-    `-- ${targetLabel}: ${targetObject}`,
-    `-- ${actionLabel}: ${actionValue}`,
-    '--',
-    `-- ${schemaLabel}:`,
-    `--   * SubscriberKey (Text) -> [${primaryKeyNote}]`,
-    '--   * EventDate (Date)',
-    SCAFFOLD_DIVIDER,
+    `/* ${title}`,
+    `   ${targetLabel}: ${targetObject}`,
+    `   ${actionLabel}: ${actionValue}`,
+    `   ${fieldsNote}`,
+    `   ${keyNote} */`,
   ].join('\n');
 }
 
@@ -291,6 +296,43 @@ export function applyTargetDeScaffolding(
   return `${buildTargetDeScaffolding(rootTable, keywordCase)}\n${sql}`;
 }
 
+
+/**
+ * Tables Pathfinder may add on its own. Niche views (LINE, social, reconciliation) can share a
+ * key name with other views without sharing meaning, so they are only used when selected.
+ */
+const ALLOWED_BRIDGE_TABLES = new Set([
+  '_Sent',
+  '_Job',
+  '_Subscribers',
+  '_JourneyActivity',
+  '_AutomationActivityInstance',
+  '_SMSMessageTracking',
+  '_PushAddress',
+]);
+
+/** Longer chains stop being a join anyone would write, so they are reported as unconnected. */
+const MAX_BRIDGE_TABLES = 2;
+
+/** Shortest path Pathfinder is willing to build between two tables, or null. */
+export function findJoinPath(
+  startTable: string,
+  endTable: string,
+  graph: Map<string, Set<string>>,
+  freeTables: ReadonlySet<string> = new Set(),
+): string[] | null {
+  const path = bfsShortestPath(
+    startTable,
+    endTable,
+    graph,
+    (name) => freeTables.has(name) || ALLOWED_BRIDGE_TABLES.has(name),
+  );
+  if (!path) {
+    return null;
+  }
+  const added = path.slice(1, -1).filter((name) => !freeTables.has(name));
+  return added.length <= MAX_BRIDGE_TABLES ? path : null;
+}
 
 /** Prefer these bridges when multiple equal-length paths exist. */
 const BRIDGE_TABLE_PRIORITY: string[] = [
@@ -433,6 +475,7 @@ export function bfsShortestPath(
   startTable: string,
   endTable: string,
   graph: Map<string, Set<string>>,
+  canPassThrough: (tableName: string) => boolean = () => true,
 ): string[] | null {
   if (startTable === endTable) {
     return [startTable];
@@ -465,6 +508,9 @@ export function bfsShortestPath(
       if (visited.has(neighbor)) {
         continue;
       }
+      if (neighbor !== endTable && !canPassThrough(neighbor)) {
+        continue;
+      }
       visited.add(neighbor);
       parent.set(neighbor, current);
       queue.push(neighbor);
@@ -472,29 +518,6 @@ export function bfsShortestPath(
   }
 
   return null;
-}
-
-/**
- * Suggests an intermediate bridge table to connect a disconnected table to the join graph.
- */
-export function suggestBridgeTable(
-  disconnectedTable: string,
-  connectedTables: string[],
-  tables: DataViewTable[] = sfmcDataViews,
-): string | null {
-  if (connectedTables.length === 0) {
-    return '_Subscribers';
-  }
-
-  const graph = buildSchemaAdjacency(tables);
-  for (const connected of connectedTables) {
-    const path = bfsShortestPath(disconnectedTable, connected, graph);
-    if (path && path.length > 2) {
-      return path[1] ?? null;
-    }
-  }
-
-  return '_Subscribers';
 }
 
 export interface ResolvedJoinTables {
@@ -512,6 +535,18 @@ export function resolveJoinTablesWithBridges(
   tables: DataViewTable[] = sfmcDataViews,
 ): ResolvedJoinTables {
   const userSelected = [...new Set(userSelectedTableNames)];
+  let best = connectFromFirstTable(userSelected, tables);
+  // An unrelated first table should not push out others that do join to each other.
+  for (let i = 1; i < userSelected.length && best.disconnectedTables.length > 0; i += 1) {
+    const candidate = connectFromFirstTable([...userSelected.slice(i), ...userSelected.slice(0, i)], tables);
+    if (candidate.disconnectedTables.length < best.disconnectedTables.length) {
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+function connectFromFirstTable(userSelected: string[], tables: DataViewTable[]): ResolvedJoinTables {
 
   if (userSelected.length <= 1) {
     return {
@@ -522,6 +557,7 @@ export function resolveJoinTablesWithBridges(
   }
 
   const graph = buildSchemaAdjacency(tables);
+  const selectedSet = new Set<string>(userSelected);
   const allNeeded = new Set<string>(userSelected);
   const connected = new Set<string>([userSelected[0]]);
   const unconnected = new Set(userSelected.slice(1));
@@ -533,7 +569,7 @@ export function resolveJoinTablesWithBridges(
 
     for (const target of unconnected) {
       for (const source of connected) {
-        const path = bfsShortestPath(source, target, graph);
+        const path = findJoinPath(source, target, graph, selectedSet);
         if (!path) {
           continue;
         }
@@ -569,7 +605,9 @@ export function resolveJoinTablesWithBridges(
     unconnected.delete(bestTarget);
   }
 
-  const joinTables = tables.map((table) => table.name).filter((name) => allNeeded.has(name));
+  const joinTables = tables
+    .map((table) => table.name)
+    .filter((name) => allNeeded.has(name) && !disconnectedTables.has(name));
   const bridgingTables = joinTables.filter((name) => !userSelected.includes(name));
 
   return {
@@ -600,7 +638,7 @@ export function ensureRequiredTableInJoinPath(
   let bestPath: string[] | null = null;
 
   for (const source of joinTableNames) {
-    const path = bfsShortestPath(source, requiredTable, graph);
+    const path = findJoinPath(source, requiredTable, graph, new Set(joinTableNames));
     if (!path) {
       continue;
     }
@@ -678,8 +716,21 @@ function isBehavioralTrackingFamilyTable(tableName: string): boolean {
   return BEHAVIORAL_TRACKING_FAMILY.has(tableName);
 }
 
+/** Views that carry all four send keys, including two without the usual IsUnique flag. */
+function hasFourSendKeys(tableName: string): boolean {
+  return (
+    isBehavioralTrackingFamilyTable(tableName) ||
+    tableName === '_FTAF' ||
+    tableName === '_SurveyResponse'
+  );
+}
+
+function hasSubscriberAndList(tableName: string): boolean {
+  return hasFourSendKeys(tableName) || tableName === '_SocialNetworkTracking';
+}
+
 function isBehavioralTrackingFamilyJoin(tableA: string, tableB: string): boolean {
-  return isBehavioralTrackingFamilyTable(tableA) && isBehavioralTrackingFamilyTable(tableB);
+  return hasFourSendKeys(tableA) && hasFourSendKeys(tableB);
 }
 
 function buildBehavioralTrackingCompositeConditions(tableA: string, tableB: string): string[] {
@@ -694,10 +745,10 @@ function getBehavioralTrackingTableForListSubscribersJoin(
   tableA: string,
   tableB: string,
 ): string | null {
-  if (tableA === LIST_SUBSCRIBERS_TABLE && isBehavioralTrackingFamilyTable(tableB)) {
+  if (tableA === LIST_SUBSCRIBERS_TABLE && hasSubscriberAndList(tableB)) {
     return tableB;
   }
-  if (tableB === LIST_SUBSCRIBERS_TABLE && isBehavioralTrackingFamilyTable(tableA)) {
+  if (tableB === LIST_SUBSCRIBERS_TABLE && hasSubscriberAndList(tableA)) {
     return tableA;
   }
   return null;
@@ -907,7 +958,12 @@ function getJoinConditionsBetween(
     }
   }
 
-  return [...new Set(conditions)];
+  const unique = [...new Set(conditions)];
+  // A list ID on its own matches every member of a list to every event on it.
+  if (unique.length > 0 && unique.every((condition) => /\.ListID = \w+\.ListID$/.test(condition))) {
+    return [];
+  }
+  return unique;
 }
 
 /** Prefer _AutomationInstance as FROM root when paired with activity instances (LEFT JOIN semantics). */
@@ -1156,7 +1212,7 @@ function shouldAliasSelectField(
   userSelectedTableNames: string[],
   duplicateFieldNames: Set<string>,
 ): boolean {
-  if (duplicateFieldNames.has(fieldName)) {
+  if (duplicateFieldNames.has(outputNameKey(fieldName))) {
     return true;
   }
   if (userSelectedTableNames.length <= 1 || !selectionIncludesTrackingRoot(userSelectedTableNames)) {
@@ -1180,6 +1236,11 @@ function shouldAliasSelectField(
   return false;
 }
 
+/** Output column name as Marketing Cloud compares it: no leading underscore, any case. */
+function outputNameKey(fieldName: string): string {
+  return stripLeadingUnderscores(fieldName).toLowerCase();
+}
+
 function collectDuplicateSelectFieldNames(
   userSelectedTableNames: string[],
   tables: DataViewTable[],
@@ -1201,7 +1262,8 @@ function collectDuplicateSelectFieldNames(
       ) {
         continue;
       }
-      counts.set(field.name, (counts.get(field.name) ?? 0) + 1);
+      const key = outputNameKey(field.name);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
   }
 
@@ -1253,7 +1315,8 @@ function planCompactSelectFields(
         keysThisTable.push(field.name);
       }
       keep.add(`${tableName}.${field.name}`);
-      counts.set(field.name, (counts.get(field.name) ?? 0) + 1);
+      const key = outputNameKey(field.name);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
     }
     keysThisTable.forEach((name) => seenKeys.add(name));
   }
@@ -1319,19 +1382,9 @@ function buildSelectFields(
   return fields;
 }
 
-/** Removes leading `--` header comment lines for clipboard copy (executable SQL only). */
+/** Removes leading comments (block or line) for clipboard copy (executable SQL only). */
 export function stripLeadingSqlComments(sql: string): string {
-  const lines = sql.split('\n');
-  let index = 0;
-  while (index < lines.length) {
-    const trimmed = lines[index].trim();
-    if (trimmed === '' || trimmed.startsWith('--')) {
-      index += 1;
-      continue;
-    }
-    break;
-  }
-  return lines.slice(index).join('\n').trimStart();
+  return sql.replace(/^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/, '');
 }
 
 /** Heavy tracking views that require EventDate lookback in high-volume BUs. */
@@ -1458,7 +1511,7 @@ function appendWherePredicates(baseSql: string, predicates: string[]): string {
   }
 
   const predicateBlock = predicates.join('\n  AND ');
-  const whereMatch = baseSql.match(/\nWHERE\s+([\s\S]*?)(?=\n--|\n*$)/i);
+  const whereMatch = baseSql.match(/\nWHERE\s+([\s\S]*?)(?=\n--|\n\/\*|\n*$)/i);
 
   if (whereMatch) {
     const existing = whereMatch[1].trim();
@@ -1577,8 +1630,6 @@ export function generateSfmcSql(
   const bridgingSet = new Set(bridgingTables);
   const userSelectedSet = new Set(userSelected);
   const edges = collectJoinEdges(joinTables, tables);
-  const selectFields = buildSelectFields(userSelected, tables, options);
-  const selectClause = buildSelectClause(selectFields);
   const { rootTable, steps, disconnected: disconnectedFromJoin } = buildJoinSteps(
     joinTables,
     bridgingSet,
@@ -1590,13 +1641,17 @@ export function generateSfmcSql(
     ...new Set([...unresolvedFromBfs, ...disconnectedFromJoin]),
   ].filter((name) => userSelected.includes(name));
 
+  const connectedSelection = userSelected.filter((name) => !disconnectedTables.includes(name));
+  const selectFields = buildSelectFields(connectedSelection, tables, options);
+  const selectClause = buildSelectClause(selectFields);
+
   const lines: string[] = [
-    `-- Selected: ${userSelected.join(', ')}`,
+    `/* Selected: ${userSelected.join(', ')} */`,
   ];
 
   if (bridgingTables.length > 0) {
     lines.push(
-      `-- Bridging table(s) auto-added to connect your selection: ${bridgingTables.join(', ')}`,
+      `/* Added to connect your selection: ${bridgingTables.join(', ')} */`,
     );
   }
 
@@ -1610,7 +1665,7 @@ export function generateSfmcSql(
 
   for (const step of steps) {
     const alias = tableToAlias(step.table);
-    const bridgeNote = step.isBridgingTable ? ' -- bridge' : '';
+    const bridgeNote = step.isBridgingTable ? ' /* bridge */' : '';
     const onConditions = [...step.conditions];
     if (shouldApplyUniqueEventFilter(step.table, options.filterUniqueEvents)) {
       onConditions.push(buildUniqueEventPredicate(step.table));
@@ -1627,12 +1682,14 @@ export function generateSfmcSql(
     }
   }
 
+  if (shouldApplyUniqueEventFilter(rootTable, options.filterUniqueEvents)) {
+    lines.push(`WHERE ${buildUniqueEventPredicate(rootTable)}`);
+  }
+
   for (const tableName of disconnectedTables) {
-    const alias = tableToAlias(tableName);
-    lines.push(`-- WARNING: No relatesTo path found for ${tableName}; add manually if needed.`);
-    lines.push(`-- LEFT JOIN`);
-    lines.push(`-- ${SQL_INDENT}${sqlTable(tableName)} AS ${alias}`);
-    lines.push(`-- ${SQL_INDENT}ON ...`);
+    lines.push(
+      `/* ${tableName} is left out: it has no reliable join to the other tables. Query it on its own. */`,
+    );
   }
 
   const baseSql = formatGeneratedSql(lines);
@@ -1654,8 +1711,8 @@ export function generateSfmcSql(
   });
 
   const filterAlias = resolveFilterAlias(
-    userSelected,
-    joinTables,
+    connectedSelection,
+    joinTables.filter((name) => !disconnectedTables.includes(name)),
     tables,
     ['EventDate'],
   );

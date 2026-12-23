@@ -11,7 +11,7 @@ const CORE_TEMPLATES: QueryTemplate[] = [
     title: 'Recent Hard Bounces',
     description:
       'Find subscribers who hit a hard bounce in the last 30 days for list hygiene.',
-    sql: `-- Child BU: use Ent._Subscribers instead of _Subscribers
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
 SELECT TOP 200
   sub.SubscriberKey,
   sub.EmailAddress,
@@ -20,7 +20,7 @@ SELECT TOP 200
   b.EventDate
 FROM _Subscribers sub
 JOIN _Bounce b ON sub.SubscriberKey = b.SubscriberKey
-WHERE LOWER(b.BounceCategory) = 'hard bounce'
+WHERE b.BounceCategory = 'Hard bounce'
   AND b.EventDate >= DATEADD(day, -30, GETDATE())
 ORDER BY b.EventDate DESC`,
   },
@@ -30,7 +30,7 @@ ORDER BY b.EventDate DESC`,
     title: "Unengaged 'Ghost' Subscribers",
     description:
       'Identify users sent 10+ emails in the last 90 days with zero recorded opens.',
-    sql: `-- Child BU: use Ent._Subscribers instead of _Subscribers
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
 SELECT TOP 500
   sub.SubscriberKey,
   sub.EmailAddress
@@ -56,8 +56,8 @@ WHERE EXISTS (
     category: 'Automation',
     title: 'Recent Automation Failures',
     description:
-      'Identify Automation Studio tasks that failed in the last 24 hours.',
-    sql: `SELECT TOP 200
+      'Find automation runs that failed in the last 24 hours. Times are in UTC.',
+    sql: `SELECT DISTINCT TOP 200
   AutomationName,
   AutomationCustomerKey,
   AutomationInstanceStartTime_UTC,
@@ -65,7 +65,7 @@ WHERE EXISTS (
   AutomationInstanceStatus
 FROM _AutomationInstance
 WHERE AutomationInstanceStatus = 'Error'
-  AND AutomationInstanceStartTime_UTC >= DATEADD(hour, -24, GETDATE())
+  AND AutomationInstanceStartTime_UTC >= DATEADD(hour, -24, GETUTCDATE())
 ORDER BY AutomationInstanceStartTime_UTC DESC`,
   },
   {
@@ -95,21 +95,25 @@ ORDER BY u.EventDate DESC`,
     category: 'List Hygiene',
     title: 'Held Status Audit',
     description:
-      "Find 'Held' subscribers along with their last recorded bounce reason to clear delivery blocks.",
-    sql: `-- Child BU: use Ent._Subscribers instead of _Subscribers
+      "List held subscribers with their most recent bounce reason. The reason is blank when the bounce is older than six months.",
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
 SELECT TOP 200
   sub.SubscriberKey,
   sub.Status,
   b.SMTPBounceReason,
   b.EventDate AS LastBounceDate
 FROM _Subscribers sub
-JOIN _Bounce b ON sub.SubscriberKey = b.SubscriberKey
+LEFT JOIN (
+  SELECT
+    SubscriberKey,
+    SMTPBounceReason,
+    EventDate,
+    ROW_NUMBER() OVER (PARTITION BY SubscriberKey ORDER BY EventDate DESC) AS rn
+  FROM _Bounce
+) b
+  ON sub.SubscriberKey = b.SubscriberKey
+  AND b.rn = 1
 WHERE sub.Status = 'held'
-  AND b.EventDate = (
-    SELECT MAX(InternalB.EventDate)
-    FROM _Bounce InternalB
-    WHERE InternalB.SubscriberKey = sub.SubscriberKey
-  )
 ORDER BY b.EventDate DESC`,
   },
   {
@@ -132,7 +136,7 @@ ORDER BY TotalComplaints DESC`,
     category: 'SMS',
     title: 'SMS Outbound Failures',
     description:
-      'Isolate text messages that returned an undelivered or error state from the gateway.',
+      'Outbound text messages reported as undelivered in the last 7 days, with the status code and reason.',
     sql: `SELECT TOP 200
   Mobile,
   MessageID,
@@ -142,7 +146,8 @@ ORDER BY TotalComplaints DESC`,
   SMSJobID,
   ActionDateTime
 FROM _SMSMessageTracking
-WHERE Delivered = 0
+WHERE Outbound = 1
+  AND Undelivered = 1
   AND ActionDateTime >= DATEADD(day, -7, GETDATE())
 ORDER BY ActionDateTime DESC`,
   },
@@ -152,7 +157,7 @@ ORDER BY ActionDateTime DESC`,
     title: 'Targeted Campaign Non-Openers',
     description:
       'Find all subscribers who were sent a specific email Job ID but never recorded an Open event.',
-    sql: `-- Child BU: use Ent._Subscribers instead of _Subscribers
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
 SELECT TOP 1000
   sub.SubscriberKey,
   sub.EmailAddress,

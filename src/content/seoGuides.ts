@@ -72,7 +72,7 @@ ORDER BY s.EventDate DESC`,
         bullets: [
           'Filter EventDate on both tables early — _Open is high-volume and unbounded scans time out.',
           'Use IsUnique = 1 on _Open when you need first-open metrics per job.',
-          'Parent BU queries see child sends; child BU scope may require Ent._Subscribers for profile attributes.',
+          'If you add subscriber details from a child business unit, join Ent._Subscribers. Plain _Subscribers only returns that business unit’s subscribers.',
         ],
       },
     ],
@@ -100,11 +100,11 @@ ORDER BY s.EventDate DESC`,
       },
       {
         heading: 'Join journey activities to sends',
-        sql: `SELECT
+        sql: `SELECT TOP 200
   j.JourneyName,
   ja.ActivityName,
   ja.ActivityType,
-  COUNT(DISTINCT s.SubscriberKey) AS Sends
+  COUNT(DISTINCT s.SubscriberKey) AS Recipients
 FROM _Journey j
 INNER JOIN _JourneyActivity ja ON j.VersionID = ja.VersionID
 INNER JOIN _Sent s
@@ -112,7 +112,7 @@ INNER JOIN _Sent s
 WHERE j.JourneyStatus = 'Running'
   AND s.EventDate >= DATEADD(day, -14, GETDATE())
 GROUP BY j.JourneyName, ja.ActivityName, ja.ActivityType
-ORDER BY Sends DESC`,
+ORDER BY Recipients DESC`,
       },
       {
         heading: 'Common pitfalls',
@@ -142,7 +142,7 @@ ORDER BY Sends DESC`,
         heading: 'Why tracking views are expensive',
         paragraphs: [
           '_Open and _Click are among the highest-row-count Data Views in most accounts. Query Studio and Automation Studio Query Activities have execution limits; unbounded scans on EventDate are the most common timeout cause.',
-          '_Open retains six months of data but is among the highest-row-count Data Views — still treat it as a hot table for query performance.',
+          '_Open keeps six months of data. In an account that sends often, that is a lot of rows to scan for one report.',
         ],
       },
       {
@@ -169,7 +169,7 @@ WHERE EventDate >= DATEADD(day, -7, GETDATE())
   },
   {
     slug: 'subscribers-ent-prefix-child-bu',
-    title: '_Subscribers vs Ent._Subscribers in Child Business Units',
+    title: '_Subscribers vs Ent._Subscribers in a Child BU',
     metaDescription:
       'When to query _Subscribers versus Ent._Subscribers in Salesforce Marketing Cloud child business unit SQL.',
     category: 'Subscribers',
@@ -183,13 +183,13 @@ WHERE EventDate >= DATEADD(day, -7, GETDATE())
       {
         heading: 'Enterprise subscriber scope',
         paragraphs: [
-          '_Subscribers reflects the All Subscribers list at the enterprise level. In a child business unit, profile sends and automations often need Ent._Subscribers (enterprise prefix) to resolve subscriber attributes visible from the parent context.',
-          'If your query runs in a child BU and returns unexpected subscriber counts, check whether Ent. prefix is required.',
+          'The All Subscribers list lives in the parent account. In a child business unit, plain _Subscribers returns only the subscribers stored in that business unit, so counts can look too low without any error.',
+          'The Ent. prefix tells a query in a child business unit to read the parent account. Ent._Subscribers returns everyone on All Subscribers. In the parent account, leave the prefix off.',
         ],
       },
       {
         heading: 'Child BU hygiene query',
-        sql: `-- Run in child BU Query Studio
+        sql: `/* Run in a child business unit */
 SELECT TOP 100
   sub.SubscriberKey,
   sub.EmailAddress,
@@ -342,9 +342,9 @@ WHERE b.BounceCategory = 'Hard bounce'
       {
         heading: 'Deliverability checklist',
         bullets: [
-          'Separate hard vs. soft bounces — hard bounces often trigger auto-unsubscribe.',
-          'Cross-check _Subscribers.Status after hard bounces to confirm list hygiene.',
-          'In child BUs, profile attributes may require Ent._Subscribers.',
+          'Separate hard and soft bounces. A bounce changes the subscriber’s status to bounced or held. It does not unsubscribe them.',
+          'Check _Subscribers.Status to see who is bounced or held after repeated bounces.',
+          'In a child business unit, read status from Ent._Subscribers.',
         ],
       },
     ],
@@ -381,12 +381,18 @@ WHERE b.BounceCategory = 'Hard bounce'
       },
       {
         heading: 'Template join block',
-        sql: `FROM _Sent s
+        sql: `SELECT TOP 100
+  s.SubscriberKey,
+  s.JobID,
+  o.EventDate AS OpenDate
+FROM _Sent s
 INNER JOIN _Open o
   ON s.JobID = o.JobID
   AND s.ListID = o.ListID
   AND s.BatchID = o.BatchID
-  AND s.SubscriberID = o.SubscriberID`,
+  AND s.SubscriberID = o.SubscriberID
+WHERE s.EventDate >= DATEADD(day, -7, GETDATE())
+ORDER BY o.EventDate DESC`,
         paragraphs: [
           'Reuse this ON clause pattern for _Click and _Bounce when joining back to _Sent. DataViews.pro Pathfinder generates these joins automatically when you select related tracking views.',
         ],
@@ -506,7 +512,7 @@ GROUP BY s.JobID`,
       },
       {
         heading: 'Recent automation failures',
-        sql: `SELECT TOP 100
+        sql: `SELECT DISTINCT TOP 100
   ai.AutomationName,
   ai.AutomationInstanceStartTime_UTC,
   ai.AutomationInstanceStatus,
@@ -525,6 +531,7 @@ ORDER BY ai.AutomationInstanceStartTime_UTC DESC`,
         bullets: [
           'Filter AutomationInstanceStartTime_UTC early: these views grow with every run. The times are in UTC, unlike most data views.',
           'Pair with _Sent or DE row counts to validate query activity output volume.',
+          'Keep the DISTINCT. _AutomationInstance repeats a run for each email address that gets its notifications.',
           'Join on AutomationInstanceID, which identifies one run. MemberID is only the business unit ID, so joining on it matches every run to every activity.',
         ],
       },
@@ -591,12 +598,12 @@ WHERE ls.Status = 'active'
       {
         heading: 'Post-send unsubscribe analysis',
         paragraphs: [
-          '_Unsubscribe records list-level opt-out events. Join to _Sent on the four engagement keys to identify which deployment preceded an unsubscribe — critical for deliverability and content audits.',
+          '_Unsubscribe records opt-out events and the send they came from. Join to _Sent on the four engagement keys to identify which deployment preceded an unsubscribe — critical for deliverability and content audits.',
         ],
       },
       {
         heading: 'Unsubscribes within 24 hours of send',
-        sql: `SELECT
+        sql: `SELECT TOP 1000
   s.JobID,
   j.EmailName,
   s.SubscriberKey,
@@ -610,7 +617,7 @@ INNER JOIN _Unsubscribe u
   AND s.SubscriberID = u.SubscriberID
 INNER JOIN _Job j ON s.JobID = j.JobID
 WHERE u.EventDate >= DATEADD(day, -30, GETDATE())
-  AND DATEDIFF(hour, s.EventDate, u.EventDate) <= 24
+  AND u.EventDate <= DATEADD(hour, 24, s.EventDate)
 ORDER BY u.EventDate DESC`,
       },
       {
@@ -625,7 +632,7 @@ ORDER BY u.EventDate DESC`,
   },
   {
     slug: 'join-sent-to-job-email-name',
-    title: 'Why _Sent EmailName Is Null — Join _Job on JobID',
+    title: '_Sent Has No EmailName: Join _Job on JobID',
     metaDescription:
       'SFMC _Sent does not include EmailName. Join _Job on JobID in Query Studio to get email name, subject, and send metadata for campaign reporting.',
     category: 'Joins',
@@ -639,16 +646,16 @@ ORDER BY u.EventDate DESC`,
       {
         heading: 'The EmailName gotcha',
         paragraphs: [
-          '_Sent records every deployment event but EmailName is always null on this view. Campaign reporting that needs the email asset name must JOIN _Job on JobID.',
-          'This is one of the most common Query Studio mistakes — the send count looks right but the email name column is blank.',
+          '_Sent records who was sent what and when, but it has no EmailName column. The name lives on _Job, so join _Job on JobID.',
+          'Select EmailName from _Sent and Marketing Cloud stops the query with: Invalid column name \'EmailName\'.',
         ],
       },
       {
         heading: 'Send volume by email name',
-        sql: `SELECT
+        sql: `SELECT TOP 200
   j.EmailName,
   j.EmailSubject,
-  COUNT(DISTINCT s.SubscriberKey) AS Sends
+  COUNT(*) AS Sends
 FROM _Sent s
 INNER JOIN _Job j ON s.JobID = j.JobID
 WHERE s.EventDate >= DATEADD(day, -30, GETDATE())
@@ -682,27 +689,33 @@ ORDER BY Sends DESC`,
       {
         heading: 'What _Complaint captures',
         paragraphs: [
-          '_Complaint records spam feedback loop (FBL) events from participating ISPs. A complaint typically triggers an automatic unsubscribe and hurts sender reputation.',
+          '_Complaint records spam reports that mailbox providers send back through a feedback loop. Marketing Cloud also unsubscribes the person who complained.',
           'Complaint rate is a key deliverability KPI — most senders target well below 0.1% of sends.',
         ],
       },
       {
         heading: 'Complaints by send job',
-        sql: `SELECT
+        sql: `SELECT TOP 200
   s.JobID,
   j.EmailName,
-  COUNT(DISTINCT c.SubscriberKey) AS Complaints,
-  COUNT(DISTINCT s.SubscriberKey) AS Sends
+  COUNT(DISTINCT c.SubscriberID) AS Complaints,
+  COUNT(DISTINCT s.SubscriberID) AS Recipients,
+  COUNT(DISTINCT c.SubscriberID) * 100.0 / COUNT(DISTINCT s.SubscriberID) AS ComplaintRatePct
 FROM _Sent s
-INNER JOIN _Complaint c
+LEFT JOIN _Complaint c
   ON s.JobID = c.JobID
   AND s.ListID = c.ListID
   AND s.BatchID = c.BatchID
   AND s.SubscriberID = c.SubscriberID
 INNER JOIN _Job j ON s.JobID = j.JobID
-WHERE c.EventDate >= DATEADD(day, -30, GETDATE())
+WHERE s.EventDate >= DATEADD(day, -30, GETDATE())
 GROUP BY s.JobID, j.EmailName
+HAVING COUNT(DISTINCT c.SubscriberID) > 0
 ORDER BY Complaints DESC`,
+        paragraphs: [
+          'The LEFT JOIN matters. An INNER JOIN keeps only the people who complained, so the recipient count would match the complaint count and every rate would be 100%.',
+          'Gmail does not send individual complaints back, so Gmail recipients never appear in _Complaint. Use Google Postmaster Tools for those.',
+        ],
       },
       {
         heading: 'Deliverability follow-up',
@@ -737,7 +750,7 @@ ORDER BY Complaints DESC`,
       },
       {
         heading: 'Delivery rate by keyword',
-        sql: `SELECT
+        sql: `SELECT TOP 200
   SharedKeyword,
   COUNT(*) AS Messages,
   SUM(CASE WHEN Delivered = 1 THEN 1 ELSE 0 END) AS Delivered,

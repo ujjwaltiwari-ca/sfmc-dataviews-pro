@@ -42,6 +42,14 @@ function tokenizeSqlLine(line: string): Token[] {
       break;
     }
 
+    if (line.startsWith('/*', index)) {
+      const close = line.indexOf('*/', index + 2);
+      const end = close === -1 ? line.length : close + 2;
+      tokens.push({ kind: 'comment', text: line.slice(index, end) });
+      index = end;
+      continue;
+    }
+
     if (line[index] === "'") {
       let end = index + 1;
       while (end < line.length && line[end] !== "'") {

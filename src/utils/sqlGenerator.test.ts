@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { applySqlUtilityFilters, generateSfmcSql } from './sqlGenerator.js';
+import { sfmcDataViews } from '../data/sfmcSchema.js';
+import {
+  applySqlUtilityFilters,
+  buildUniqueEventPredicate,
+  generateSfmcSql,
+  isUniqueEventTrackingTable,
+} from './sqlGenerator.js';
 
 describe('generateSfmcSql join rules', () => {
   it('joins tracking views on JobID, ListID, BatchID, and SubscriberID', () => {
@@ -39,7 +45,7 @@ describe('generateSfmcSql join rules', () => {
     expect(sql).toContain('lsb.CreatedDate AS ListSubscribersCreatedDate');
   });
 
-  it('joins _Job + _Open + _Click with Click before Job and IsUnique only on Click', () => {
+  it('joins _Job + _Open + _Click with Click before Job and IsUnique on both events', () => {
     const { sql } = generateSfmcSql(['_Job', '_Open', '_Click'], undefined, {
       filterUniqueEvents: true,
     });
@@ -49,7 +55,7 @@ describe('generateSfmcSql join rules', () => {
     expect(jobJoinIndex).toBeGreaterThan(-1);
     expect(clickJoinIndex).toBeLessThan(jobJoinIndex);
     expect(sql).toContain('c.IsUnique = 1');
-    expect(sql).not.toMatch(/\bWHERE\b[\s\S]*o\.IsUnique = 1/);
+    expect(sql).toMatch(/\bWHERE\b[\s\S]*o\.IsUnique = 1/);
     expect(sql).toContain('o.EventDate AS OpenEventDate');
     expect(sql).toContain('c.EventDate AS ClickEventDate');
     expect(sql).toContain('j.CreatedDate AS JobCreatedDate');
@@ -143,4 +149,44 @@ describe('generateSfmcSql join rules', () => {
     expect(withFilters).toContain("ISNULL(j.Category, '') != 'Test Send Emails'");
   });
 
+});
+
+describe('every pair of views', () => {
+  const names = sfmcDataViews.map((view) => view.name);
+  const pairs = names.flatMap((a, i) => names.slice(i).map((b) => (a === b ? [a] : [a, b])));
+  const niche = /LINE|Line|Social|Reconcilable|Coupon|Survey|FTAF|ListSubscribers|EnterpriseAttribute/;
+
+  it.each([false, true])('is safe to paste (essential columns: %s)', (compactSelect) => {
+    for (const pair of pairs) {
+      const result = generateSfmcSql(pair, sfmcDataViews, { filterUniqueEvents: true, compactSelect });
+      const label = pair.join(' + ');
+      const outputs = result.architecture.selectFields.map((f) =>
+        (/ AS (\w+)$/.exec(f.expression)?.[1] ?? f.field).toLowerCase(),
+      );
+      expect(outputs.filter((name, i) => outputs.indexOf(name) !== i), label).toEqual([]);
+      expect(outputs.filter((name) => name.startsWith('_')), label).toEqual([]);
+      expect(outputs.length, label).toBeGreaterThan(0);
+      expect(result.sql, label).not.toMatch(/(^|\s)--/m);
+      expect(result.bridgingTables.length, label).toBeLessThanOrEqual(2);
+      expect(result.bridgingTables.filter((name) => niche.test(name)), label).toEqual([]);
+      for (const name of result.joinTables.filter((n) => isUniqueEventTrackingTable(n))) {
+        expect(result.sql, label).toContain(buildUniqueEventPredicate(name));
+      }
+      for (const step of result.architecture.joinSteps) {
+        const keys = step.conditions.filter((c) => !c.endsWith('IsUnique = 1'));
+        expect(keys.length === 1 && /ListID/.test(keys[0]), label).toBe(false);
+      }
+      for (const name of result.disconnectedTables) {
+        expect(result.architecture.selectFields.some((f) => f.table === name), label).toBe(false);
+      }
+    }
+  });
+});
+
+describe('tables without a reliable join', () => {
+  it('keeps the tables that do join and leaves out the rest', () => {
+    const result = generateSfmcSql(['_Subscribers', '_PushAddress', '_PushTag']);
+    expect(result.disconnectedTables).toEqual(['_Subscribers']);
+    expect(result.sql).toContain('padd._DeviceID = ptag._DeviceID');
+  });
 });

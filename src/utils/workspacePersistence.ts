@@ -435,11 +435,27 @@ function readStoredPreferencesVersion(): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * A link that names tables, a template or SQL describes the whole workspace. Whatever the
+ * visitor had open before must not be mixed into it.
+ */
+function urlNamesContent(searchParams: URLSearchParams): boolean {
+  return (
+    searchParams.has(WORKSPACE_URL_KEYS.tables) ||
+    searchParams.has(WORKSPACE_URL_KEYS.templateId) ||
+    searchParams.has(WORKSPACE_URL_KEYS.sandboxSql)
+  );
+}
+
 function resolveStoredSandboxSql(
   searchParams: URLSearchParams,
 ): string | null {
   if (searchParams.has(WORKSPACE_URL_KEYS.sandboxSql)) {
     return decodeShareSql(searchParams.get(WORKSPACE_URL_KEYS.sandboxSql));
+  }
+
+  if (urlNamesContent(searchParams)) {
+    return null;
   }
 
   const storedEncoded = readLocalStorageItem(WORKSPACE_STORAGE_KEYS.sandboxSql);
@@ -456,14 +472,17 @@ export function hydrateWorkspaceState(
 ): WorkspaceHydration {
   const bareUrl = isWorkspaceUrlEmpty(searchParams);
 
-  const segment = resolveSegment(searchParams);
+  // Links leave the section out when it is core, so do not fall back to the last one used.
+  const segment =
+    urlNamesContent(searchParams) && !searchParams.has(WORKSPACE_URL_KEYS.segment)
+      ? DEFAULT_WORKSPACE_SNAPSHOT.segment
+      : resolveSegment(searchParams);
   const validNames = getValidTableNamesForSegment(segment);
 
-  const tablesRaw = readParam(
-    searchParams,
-    WORKSPACE_URL_KEYS.tables,
-    WORKSPACE_STORAGE_KEYS.tables,
-  );
+  const linkNamesContent = urlNamesContent(searchParams);
+  const tablesRaw = linkNamesContent
+    ? searchParams.get(WORKSPACE_URL_KEYS.tables)
+    : readParam(searchParams, WORKSPACE_URL_KEYS.tables, WORKSPACE_STORAGE_KEYS.tables);
   const selectedTableNames = parseCommaSeparatedTables(tablesRaw, validNames);
 
   const sbRaw = readParam(
@@ -474,11 +493,9 @@ export function hydrateWorkspaceState(
   const sbFlag = parseFlag(sbRaw);
   const showSandbox = sbFlag ?? false;
 
-  const templateRaw = readParam(
-    searchParams,
-    WORKSPACE_URL_KEYS.templateId,
-    WORKSPACE_STORAGE_KEYS.templateId,
-  );
+  const templateRaw = linkNamesContent
+    ? searchParams.get(WORKSPACE_URL_KEYS.templateId)
+    : readParam(searchParams, WORKSPACE_URL_KEYS.templateId, WORKSPACE_STORAGE_KEYS.templateId);
   const activeTemplateId = parseTemplateId(templateRaw);
 
   const storedPrefs = readStoredPreferences();

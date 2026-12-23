@@ -29,7 +29,7 @@ export const VIEW_SEGMENTS: ViewSegment[] = [
     shortLabel: 'SendLog',
     toolbarLabel: 'SendLog',
     description:
-      'Corporate SendLog DE layout with JobID, ListID, BatchID, SubKey, and standard triggered-send attribution fields.',
+      'The default fields of the SendLog data extension template: JobID, ListID, BatchID, SubID, TriggeredSendID and ErrorCode.',
     tableCount: sendLogDataViews.length,
   },
   {

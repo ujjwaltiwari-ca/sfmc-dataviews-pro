@@ -154,3 +154,40 @@ describe('hydrateWorkspaceState session restore', () => {
     expect(storage.get(WORKSPACE_STORAGE_KEYS.sandboxSql)).toBeTruthy();
   });
 });
+
+describe('a link wins over the last session', () => {
+  const store = new Map<string, string>();
+
+  beforeEach(() => {
+    store.clear();
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => void store.set(key, value),
+      removeItem: (key: string) => void store.delete(key),
+    });
+    store.set(WORKSPACE_STORAGE_KEYS.tables, '_Job,_Journey');
+    store.set(WORKSPACE_STORAGE_KEYS.sandboxSql, encodeShareSql('SELECT JobID FROM _Job')!);
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not mix saved SQL into a link that only names tables', () => {
+    const result = hydrateWorkspaceState(new URLSearchParams('t=_Sent,_Open&sb=1'));
+    expect(result.selectedTableNames).toEqual(['_Sent', '_Open']);
+    expect(result.initialSharedSql).toBeNull();
+    expect(result.activeTemplateId).toBeNull();
+  });
+
+  it('opens a core view when the last session was in SendLog', () => {
+    store.set(WORKSPACE_STORAGE_KEYS.segment, 'sendlog');
+    const result = hydrateWorkspaceState(new URLSearchParams('t=_Sent&sb=1'));
+    expect(result.segment).toBe('core');
+    expect(result.selectedTableNames).toEqual(['_Sent']);
+  });
+
+  it('still restores the last session on the bare home page', () => {
+    const result = hydrateWorkspaceState(new URLSearchParams(''));
+    expect(result.selectedTableNames).toEqual(['_Job', '_Journey']);
+    expect(result.initialSharedSql).toBe('SELECT JobID FROM _Job');
+  });
+});

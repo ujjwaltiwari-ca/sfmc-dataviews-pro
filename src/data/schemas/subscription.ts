@@ -5,7 +5,7 @@ export const subscriptionDataViews: DataViewTable[] = [
   {
     name: '_BusinessUnitUnsubscribes',
     description:
-      'Contacts currently unsubscribed at the Business Unit level (snapshot, not event log). Parent account queries only for enterprise BU-unsubscribe mode.',
+      'Contacts currently unsubscribed at the Business Unit level (snapshot, not event log). Salesforce documents it for the parent account only.',
     category: 'Subscription',
     fields: [
       field('BusinessUnitID', 'Number', 'Business Unit account ID (MID).', { isPrimaryKey: true }),

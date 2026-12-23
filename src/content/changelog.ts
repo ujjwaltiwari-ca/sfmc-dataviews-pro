@@ -7,6 +7,23 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.4',
+    date: 'December 2026',
+    title: 'Accuracy review: corrections to queries and reference notes',
+    highlights: [
+      'If you copied one of these before 23 December 2026, copy it again: Business Unit Unsubscribes, Global Unsubscribe Audit, Held Status Audit, Automation Success Rate, Recent Automation Failures, and both SMS failure templates',
+      'The complaint guide showed a complaint rate of 100% for every send. It now counts everyone who was sent the email',
+      'Five guide queries used ORDER BY without TOP, which Marketing Cloud rejects. All fixed',
+      'The Ent. option was described the wrong way round. Ent. lets a child business unit read the parent account',
+      'Corrected how long Marketing Cloud keeps data for the automation, unsubscribe and SMS views',
+      'SendLog now lists the fields in Salesforce’s template, and _SMSMessageTracking has three more columns',
+      'Pathfinder no longer builds long or unreliable joins. It tells you when two views do not join',
+      'The Data 360 translator now handles OR, UNION, subqueries, and TOP inside subqueries. Before this, some of those came out wrong with no warning, so translate them again',
+      'Links to a data view or a shared workspace now open the right tables, even if you had other work open before',
+      'Generated SQL has no repeated column names, and unique events now apply to every tracking view in the query',
+    ],
+  },
+  {
     version: '1.3',
     date: 'December 2026',
     title: 'MCE to Data 360 SQL translator',

@@ -288,6 +288,8 @@ const UNMAPPED_COLUMN_ADVICE: Record<string, string> = {
   JourneyActivityObjectID:
     'In MC Next, engagement rows point at a Flow Element Run, not a flow element. Join ssot__FlowElementRun__dlm on ssot__Id__c = ssot__FlowElementRunId__c, then use its ssot__FlowElementId__c.',
   Domain: 'Domain is not in the published mapping for engagement rows. Add a custom mapping if you need it.',
+  Category:
+    'The email category has no mapped field. If you only used it to skip test sends, remove this check: MC Next gives test sends their own status (TEST_SENT), and the MCE connector keeps Is Test Send on each engagement row.',
   SMTPCode: 'SMTP codes are not in the published mapping. Bounce Reason Text can carry the reason with a custom mapping.',
 };
 
@@ -441,7 +443,12 @@ function insertWherePredicate(sql: string, after: number, predicate: string): st
     const at = where.index + where.length;
     const lineStart = sql.lastIndexOf('\n', where.index) + 1;
     const indent = sql.slice(lineStart, where.index).match(/^\s*/)?.[0] ?? '';
-    return `${sql.slice(0, at)}${predicate}\n${indent}  AND ${sql.slice(at)}`;
+    const tail = topLevelSearch(sql, /^(?:GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT)\b/i, at, end);
+    const stop = tail.index === -1 ? end : tail.index;
+    const existing = sql.slice(at, stop);
+    const body = existing.trimEnd();
+    const guarded = topLevelSearch(body, /^OR\b/i, 0, body.length).index === -1 ? body : `(${body})`;
+    return `${sql.slice(0, at)}${predicate}\n${indent}  AND ${guarded}${existing.slice(body.length)}${sql.slice(stop)}`;
   }
   const tail = topLevelSearch(sql, /^(?:GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT)\b/i, after, end);
   const at = tail.index === -1 ? end : tail.index;
@@ -450,10 +457,64 @@ function insertWherePredicate(sql: string, after: number, predicate: string): st
   return `${before}\n${indent}WHERE ${predicate}\n${indent}${sql.slice(at).replace(/^\s+/, '')}`.replace(/\n\s*$/, '');
 }
 
+const SUB = '\uE001';
+
+interface Subquery {
+  text: string;
+  /** True for FROM (...) x and JOIN (...) x, whose column names the outer query uses. */
+  isDerivedTable: boolean;
+}
+
+/** Lifts every nested SELECT out of `text`, so each query block is rewritten on its own. */
+function extractSubqueries(text: string): { flat: string; subqueries: Subquery[] } {
+  const subqueries: Subquery[] = [];
+  let flat = '';
+  let i = 0;
+  while (i < text.length) {
+    if (text[i] === '(' && /^\(\s*(?:\uE000\d+\uE000\s*)*SELECT\b/i.test(text.slice(i))) {
+      const close = matchParen(text, i);
+      if (close !== -1) {
+        subqueries.push({ text: text.slice(i + 1, close), isDerivedTable: /\b(?:FROM|JOIN)\s*$/i.test(flat) });
+        flat += `(${SUB}${subqueries.length - 1}${SUB})`;
+        i = close + 1;
+        continue;
+      }
+    }
+    flat += text[i];
+    i += 1;
+  }
+  return { flat, subqueries };
+}
+
+/** What an alias means in one query block. `view` is null for data extensions and derived tables. */
+interface ScopeEntry {
+  view: string | null;
+  alias: string;
+}
+
+interface Scope {
+  entries: Map<string, ScopeEntry>;
+  parent?: Scope;
+}
+
+function lookupAlias(scope: Scope | undefined, alias: string): ScopeEntry | undefined {
+  for (let current = scope; current; current = current.parent) {
+    const entry = current.entries.get(alias.toLowerCase());
+    if (entry) return entry;
+  }
+  return undefined;
+}
+
+function schemaFields(view: string): string[] {
+  return sfmcDataViews.find((table) => table.name === view)?.fields.map((field) => field.name) ?? [];
+}
+
 export function translateMceSqlToData360(input: string, target: TranslatorTarget = 'next'): TranslatorResult {
   const VIEW_TARGETS = target === 'next' ? NEXT_TARGETS : BUNDLE_TARGETS;
   const notes: TranslatorNote[] = [];
-  const { text: masked, saved } = maskLiterals(input);
+  const { text: masked, saved } = maskLiterals(
+    input.replace(/\/\*[^*]*\bEnt\._Subscribers[^*]*\*\/\s*/gi, '').replace(/;\s*$/, ''),
+  );
   let sql = masked;
 
   // Housekeeping that has no meaning in Data 360.
@@ -469,7 +530,7 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
 
   // Test-send exclusion through _Job becomes a flag (bundle) or the send status (MC Next).
   sql = sql.replace(
-    /(\s+AND\s+)?EXISTS\s*\(\s*SELECT\s+1\s+FROM\s+"?_Job"?\s+(\w+)\s+WHERE\s+\2\.JobID\s*=\s*(\w+)\.JobID\s+AND\s+(?:ISNULL\s*\(\s*)?\2\.Category(?:\s*,\s*\uE000\d+\uE000\s*\))?\s*(?:!=|<>)\s*\uE000\d+\uE000\s*\)/gi,
+    /(\s+AND\s+)?(?<!\bNOT\s+)EXISTS\s*\(\s*SELECT\s+1\s+FROM\s+"?_Job"?\s+(\w+)\s+WHERE\s+\2\.JobID\s*=\s*(\w+)\.JobID\s+AND\s+(?:ISNULL\s*\(\s*)?\2\.Category(?:\s*,\s*\uE000\d+\uE000\s*\))?\s*(?:!=|<>)\s*\uE000\d+\uE000\s*\)/gi,
     (_m, leadingAnd: string | undefined, _job: string, sentAlias: string) => {
       if (target === 'next') {
         pushNote(notes, 'mapped', "Removed the _Job test-send filter. In MC Next, test sends have their own send status (TEST_SENT), so the SENT filter already leaves them out.");
@@ -481,175 +542,270 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
     },
   );
 
-  // Find every data view and its alias.
   const tables: TranslatorTableMapping[] = [];
-  const aliasToView = new Map<string, string>();
-  sql = sql.replace(
-    /\b(FROM|JOIN)(\s+)"?(_[A-Za-z]\w*)"?(?:(\s+)(?:AS\s+)?([A-Za-z]\w*))?/gi,
-    (match, keyword: string, gap: string, rawView: string, aliasGap: string | undefined, rawAlias: string | undefined) => {
-      const viewName = Object.keys(VIEW_TARGETS).concat(Object.keys(NO_EQUIVALENT)).find(
-        (name) => name.toLowerCase() === rawView.toLowerCase(),
-      ) ?? rawView;
-      const hasAlias = rawAlias && !RESERVED_AFTER_TABLE.has(rawAlias.toUpperCase());
-      const alias = hasAlias ? rawAlias! : tableToAlias(viewName);
-      const viewTarget = VIEW_TARGETS[viewName];
-      aliasToView.set(alias.toLowerCase(), viewName);
-      if (!hasAlias) aliasToView.set(viewName.toLowerCase(), viewName);
-      const trailing = rawAlias && !hasAlias ? `${aliasGap}${rawAlias}` : '';
-      if (viewTarget) {
-        tables.push({
-          view: viewName,
-          alias,
-          dmo: viewTarget.dmo,
-          label: viewTarget.label,
-          actionFilter: viewTarget.action
-            ? `${alias}.${ACTION_FIELD} = '${viewTarget.action}'${viewTarget.extraFilter ? ` AND ${alias}.${viewTarget.extraFilter}` : ''}`
-            : undefined,
-        });
-        return `${keyword}${gap}${viewTarget.dmo} ${alias}${trailing}`;
-      }
-      tables.push({ view: viewName, alias, dmo: null, label: 'No Data 360 equivalent' });
-      pushNote(
-        notes,
-        'check',
-        `${viewName}: ${NO_EQUIVALENT[viewName] ?? 'not mapped by the translator. See the crosswalk for where it lands.'}`,
-      );
-      return match;
-    },
-  );
 
-  // Data extensions become custom data model objects once they are ingested.
-  sql = sql.replace(
-    /\b(FROM|JOIN)(\s+)("[^"]+"|(?!ssot__)[A-Za-z][\w.]*)/gi,
-    (match, keyword: string, gap: string, raw: string) => {
-      const name = raw.replace(/"/g, '');
-      if (/^ssot__/i.test(name) || /^(SELECT|LATERAL|UNNEST)$/i.test(name) || /__dlm$/i.test(name)) return match;
-      const apiName = `${name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}__dlm`;
-      pushNote(
-        notes,
-        'check',
-        `${name} looks like a data extension. Bring it into Data 360 as a data stream and map it to a data model object; ${apiName} is a placeholder for that object's API name, and its field names will end in __c.`,
-      );
-      return `${keyword}${gap}${apiName}`;
-    },
-  );
-
-  const isEmpty = tables.length === 0;
-  if (isEmpty) {
-    return {
-      sql: '-- Paste an MCE query that reads one or more data views (for example _Sent or _Open).',
-      tables,
-      notes,
-      isEmpty,
-    };
-  }
-
-  const columnTarget = (alias: string, column: string): { to: string; note?: string } | null | undefined => {
-    const view = aliasToView.get(alias.toLowerCase());
-    if (!view) return undefined; // not a data view alias: leave it alone
-    const viewTarget = VIEW_TARGETS[view];
-    if (!viewTarget) return undefined;
+  const mapColumn = (view: string | null, column: string): { to: string; note?: string } | null | undefined => {
+    const viewTarget = view ? VIEW_TARGETS[view] : undefined;
+    if (!viewTarget) return undefined; // data extension, derived table or unmapped view: leave it alone
     const key = Object.keys(viewTarget.columns).find((name) => name.toLowerCase() === column.toLowerCase());
     return key ? viewTarget.columns[key] : null;
   };
 
-  // Join conditions: map each predicate, drop the ones that have no equivalent.
-  sql = sql.replace(/\bON\b([\s\S]*?)(?=\bON\b|$)/gi, (whole, rest: string) => {
-    const end = rest.search(CLAUSE_END);
-    const condition = end === -1 ? rest : rest.slice(0, end);
-    const tail = end === -1 ? '' : rest.slice(end);
-    if (/\bOR\b/i.test(condition)) return whole;
-    const trailingSpace = condition.match(/\s*$/)?.[0] ?? '';
-    const kept: string[] = [];
-    for (const predicate of condition.trim().split(/\s+AND\s+/i)) {
-      const eq = predicate.match(/^(\w+)\.(\w+)\s*=\s*(\w+)\.(\w+)$/);
-      if (!eq) {
-        kept.push(predicate);
-        continue;
-      }
-      const left = columnTarget(eq[1], eq[2]);
-      const right = columnTarget(eq[3], eq[4]);
-      if (left === null || right === null) {
-        pushNote(notes, 'dropped', `Dropped the join condition ${predicate}: ${left === null ? eq[2] : eq[4]} has no Data 360 equivalent.`);
-        continue;
-      }
-      const mapped = `${eq[1]}.${left ? left.to : eq[2]} = ${eq[3]}.${right ? right.to : eq[4]}`;
-      if (!kept.includes(mapped)) kept.push(mapped);
-    }
-    if (kept.length === 0) {
-      kept.push('1 = 1');
-      pushNote(notes, 'check', 'A join lost all of its conditions. Decide how those objects relate in your data model.');
-    }
-    return `ON ${kept.join('\n    AND ')}${trailingSpace}${tail}`;
-  });
+  /** Rewrites one SELECT that has no nested SELECT left in it. */
+  const translateBlock = (block: string, parent: Scope | undefined, isDerivedTable: boolean): { text: string; scope: Scope } => {
+    let text = block;
+    const scope: Scope = { entries: new Map(), parent };
+    const blockTables: TranslatorTableMapping[] = [];
+    let otherSources = 0;
 
-  // Every remaining alias.Column reference.
-  sql = sql.replace(/\b([A-Za-z]\w*)\.("?)([A-Za-z_]\w*)\2/g, (match, alias: string, _q: string, column: string) => {
-    if (column.startsWith('ssot__')) return match;
-    const viewTarget = columnTarget(alias, column);
-    if (viewTarget === undefined) return match;
-    if (viewTarget === null) {
-      pushNote(
-        notes,
-        'check',
-        `${aliasToView.get(alias.toLowerCase())}.${column}: ${adviceFor(column)}`,
-      );
-      return `${alias}.${column} /* no Data 360 field */`;
-    }
-    if (viewTarget.note) pushNote(notes, 'mapped', viewTarget.note);
-    return `${alias}.${viewTarget.to}`;
-  });
+    // Derived tables and data extensions: remember their aliases so they are never read as data views.
+    text.replace(
+      /\b(?:FROM|JOIN)\s+(?:\(\uE001\d+\uE001\)|"[^"]+"|[A-Za-z][\w.]*)(?:\s+(?:AS\s+)?([A-Za-z]\w*))?/gi,
+      (match, alias: string | undefined) => {
+        otherSources += 1;
+        if (alias && !RESERVED_AFTER_TABLE.has(alias.toUpperCase())) {
+          scope.entries.set(alias.toLowerCase(), { view: null, alias });
+        }
+        return match;
+      },
+    );
 
-  // Unqualified columns, only when one data view is in play.
-  const mappedTables = tables.filter((table) => table.dmo);
-  if (mappedTables.length === 1) {
-    const only = mappedTables[0];
-    const viewTarget = VIEW_TARGETS[only.view];
-    for (const [column, map] of Object.entries(viewTarget.columns)) {
-      sql = sql.replace(new RegExp(`(?<![.\\w"])${column}(?![\\w"])`, 'g'), (match, offset: number, full: string) => {
-        const before = full.slice(Math.max(0, offset - 4), offset);
-        if (/AS\s+$/i.test(before)) return match;
-        if (map.note) pushNote(notes, 'mapped', map.note);
-        return map.to;
-      });
-    }
-  }
-
-  if (mappedTables.length === 1) {
-    const only = mappedTables[0];
-    const schema = sfmcDataViews.find((table) => table.name === only.view);
-    const mapped = new Set(Object.keys(VIEW_TARGETS[only.view].columns).map((name) => name.toLowerCase()));
-    for (const field of schema?.fields ?? []) {
-      if (mapped.has(field.name.toLowerCase())) continue;
-      const bare = new RegExp(`(?<![.\\w"])${field.name}(?![\\w"])`, 'g');
-      sql = sql.replace(bare, (match, offset: number, full: string) => {
-        if (/AS\s+$/i.test(full.slice(Math.max(0, offset - 4), offset))) return match;
+    // Find every data view and its alias.
+    text = text.replace(
+      /\b(FROM|JOIN)(\s+)"?(_[A-Za-z]\w*)"?(?:(\s+)(?:AS\s+)?([A-Za-z]\w*))?/gi,
+      (match, keyword: string, gap: string, rawView: string, aliasGap: string | undefined, rawAlias: string | undefined) => {
+        const viewName = Object.keys(VIEW_TARGETS).concat(Object.keys(NO_EQUIVALENT)).find(
+          (name) => name.toLowerCase() === rawView.toLowerCase(),
+        ) ?? rawView;
+        const hasAlias = rawAlias && !RESERVED_AFTER_TABLE.has(rawAlias.toUpperCase());
+        const alias = hasAlias ? rawAlias! : tableToAlias(viewName);
+        const viewTarget = VIEW_TARGETS[viewName];
+        const entry: ScopeEntry = { view: viewName, alias };
+        scope.entries.set(alias.toLowerCase(), entry);
+        if (!hasAlias) scope.entries.set(viewName.toLowerCase(), entry);
+        const trailing = rawAlias && !hasAlias ? `${aliasGap}${rawAlias}` : '';
+        if (viewTarget) {
+          blockTables.push({
+            view: viewName,
+            alias,
+            dmo: viewTarget.dmo,
+            label: viewTarget.label,
+            actionFilter: viewTarget.action
+              ? `${alias}.${ACTION_FIELD} = '${viewTarget.action}'${viewTarget.extraFilter ? ` AND ${alias}.${viewTarget.extraFilter}` : ''}`
+              : undefined,
+          });
+          return `${keyword}${gap}${viewTarget.dmo} ${alias}${trailing}`;
+        }
+        otherSources += 1;
+        tables.push({ view: viewName, alias, dmo: null, label: 'No Data 360 equivalent' });
         pushNote(
           notes,
           'check',
-          `${only.view}.${field.name}: ${adviceFor(field.name)}`,
+          `${viewName}: ${NO_EQUIVALENT[viewName] ?? 'not mapped by the translator. See the crosswalk for where it lands.'}`,
         );
-        return `${match} /* no Data 360 field */`;
+        return match;
+      },
+    );
+    tables.push(...blockTables);
+
+    // Data extensions become custom data model objects once they are ingested.
+    text = text.replace(
+      /\b(FROM|JOIN)(\s+)("[^"]+"|(?!ssot__)[A-Za-z][\w.]*)/gi,
+      (match, keyword: string, gap: string, raw: string) => {
+        const name = raw.replace(/"/g, '');
+        if (/^ssot__/i.test(name) || /^(SELECT|LATERAL|UNNEST)$/i.test(name) || /__dlm$/i.test(name)) return match;
+        const apiName = `${name.replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '')}__dlm`;
+        pushNote(
+          notes,
+          'check',
+          `${name} looks like a data extension. Bring it into Data 360 as a data stream and map it to a data model object; ${apiName} is a placeholder for that object's API name, and its field names will end in __c.`,
+        );
+        return `${keyword}${gap}${apiName}`;
+      },
+    );
+
+    if (Object.keys(VIEW_TARGETS).some((view) => new RegExp(`,\\s*${view}\\b(?!\\.)`, 'i').test(text))) {
+      pushNote(notes, 'check', 'Tables listed with commas in FROM are not translated. Rewrite them as JOIN ... ON and translate again.');
+    }
+
+    const resolve = (alias: string, column: string) => {
+      const entry = lookupAlias(scope, alias);
+      return { alias: entry?.alias ?? alias, view: entry?.view ?? null, column: mapColumn(entry?.view ?? null, column) };
+    };
+
+    // The outer query reads a derived table by its original column names, so keep them.
+    if (isDerivedTable) {
+      const select = /^\s*(?:\uE000\d+\uE000\s*)*SELECT\s+(?:DISTINCT\s+)?(?:TOP\s*\(?\s*\d+\s*\)?\s+)?/i.exec(text);
+      const from = select ? topLevelSearch(text, /^FROM\b/i, select[0].length, text.length).index : -1;
+      if (select && from !== -1) {
+        const single = blockTables.length === 1 && otherSources === 0 ? blockTables[0].view : null;
+        const items = text.slice(select[0].length, from).split(/,(?![^(]*\))/);
+        const named = items.map((item) => {
+          const plain = item.match(/^((?:\s|\uE000\d+\uE000)*)(?:(\w+)\.)?([A-Za-z_]\w*)(\s*)$/);
+          if (!plain) {
+            if (/^\s*(?:\w+\.)?\*\s*$/.test(item)) {
+              pushNote(notes, 'check', 'A subquery uses SELECT *, so it returns Data 360 field names. List its columns and rename them to match the outer query.');
+            }
+            return item;
+          }
+          const mapped = plain[2] ? resolve(plain[2], plain[3]).column : mapColumn(single ?? ownerOf(plain[3]), plain[3]);
+          return mapped ? `${item.trimEnd()} AS ${plain[3]}${plain[4]}` : item;
+        });
+        text = text.slice(0, select[0].length) + named.join(',') + text.slice(from);
+      }
+    }
+
+    /** The one data view in this block that has `column`, or null when it is unclear. */
+    function ownerOf(column: string): string | null {
+      const owners = blockTables.filter((table) =>
+        schemaFields(table.view).some((name) => name.toLowerCase() === column.toLowerCase()),
+      );
+      return owners.length === 1 && otherSources === 0 ? owners[0].view : null;
+    }
+
+    // Join conditions: map each predicate, drop the ones that have no equivalent.
+    text = text.replace(/\bON\b([\s\S]*?)(?=\bON\b|$)/gi, (whole, rest: string) => {
+      const end = rest.search(CLAUSE_END);
+      const condition = end === -1 ? rest : rest.slice(0, end);
+      const tail = end === -1 ? '' : rest.slice(end);
+      if (/\bOR\b/i.test(condition)) return whole;
+      const trailingSpace = condition.match(/\s*$/)?.[0] ?? '';
+      const kept: string[] = [];
+      for (const predicate of condition.trim().split(/\s+AND\s+/i)) {
+        const eq = predicate.match(/^(\w+)\.(\w+)\s*=\s*(\w+)\.(\w+)$/);
+        if (!eq) {
+          kept.push(predicate);
+          continue;
+        }
+        const left = resolve(eq[1], eq[2]);
+        const right = resolve(eq[3], eq[4]);
+        if (left.column === null || right.column === null) {
+          pushNote(notes, 'dropped', `Dropped the join condition ${predicate}: ${left.column === null ? eq[2] : eq[4]} has no Data 360 equivalent.`);
+          continue;
+        }
+        const mapped = `${left.alias}.${left.column ? left.column.to : eq[2]} = ${right.alias}.${right.column ? right.column.to : eq[4]}`;
+        if (!kept.includes(mapped)) kept.push(mapped);
+      }
+      if (kept.length === 0) {
+        kept.push('ADD_JOIN_CONDITION');
+        pushNote(notes, 'check', 'A join lost all of its conditions. Replace ADD_JOIN_CONDITION with how those objects relate in your data model.');
+      }
+      return `ON ${kept.join('\n    AND ')}${trailingSpace}${tail}`;
+    });
+
+    // Correlated subqueries repeat the four send keys in WHERE. Two of them do not exist in Data 360.
+    text = text.replace(/\s+AND\s+(\w+)\.(ListID|BatchID)\s*=\s*(\w+)\.\2\b/gi, (match, a: string, column: string, b: string) => {
+      if (resolve(a, column).column !== null || resolve(b, column).column !== null) return match;
+      pushNote(notes, 'dropped', `Dropped the condition ${a}.${column} = ${b}.${column}: ${column} has no Data 360 equivalent.`);
+      return '';
+    });
+
+    // Every remaining alias.Column reference.
+    text = text.replace(/(?<![\w."])([A-Za-z_]\w*)\.("?)([A-Za-z_]\w*)\2/g, (match, alias: string, _q: string, column: string) => {
+      if (column.startsWith('ssot__')) return match;
+      const found = resolve(alias, column);
+      if (found.column === undefined) return match;
+      if (found.column === null) {
+        pushNote(notes, 'check', `${found.view}.${column}: ${adviceFor(column)}`);
+        return `${found.alias}.${column} /* no Data 360 field */`;
+      }
+      if (found.column.note) pushNote(notes, 'mapped', found.column.note);
+      return `${found.alias}.${found.column.to}`;
+    });
+
+    // Columns written without an alias.
+    const isSingleView = blockTables.length === 1 && otherSources === 0;
+    const columnNames = new Map<string, string>();
+    for (const table of blockTables) {
+      for (const name of [...Object.keys(VIEW_TARGETS[table.view].columns), ...schemaFields(table.view)]) {
+        columnNames.set(name.toLowerCase(), name);
+      }
+    }
+    for (const name of columnNames.values()) {
+      const orderBy = topLevelSearch(text, /^ORDER\s+BY\b/i, 0, text.length).index;
+      const isOutputName = new RegExp(`\\bAS\\s+${name}\\b`, 'i').test(text);
+      const bare = new RegExp(`(?<![.\\w"])${name}(?![\\w".]|\\s*\\()`, 'gi');
+      text = text.replace(bare, (match, offset: number, full: string) => {
+        if (/\bAS\s+$/i.test(full.slice(0, offset))) return match;
+        if (isOutputName && orderBy !== -1 && offset > orderBy) return match;
+        const view = isSingleView ? blockTables[0].view : ownerOf(name);
+        if (!view) {
+          pushNote(notes, 'check', `${match} has no table alias and this query reads more than one table, so it was left as it is. Add the alias and translate again.`);
+          return match;
+        }
+        const mapped = mapColumn(view, name);
+        if (!mapped) {
+          pushNote(notes, 'check', `${view}.${name}: ${adviceFor(name)}`);
+          return `${match} /* no Data 360 field */`;
+        }
+        if (mapped.note) pushNote(notes, 'mapped', mapped.note);
+        return isSingleView ? mapped.to : `${blockTables.find((table) => table.view === view)!.alias}.${mapped.to}`;
       });
     }
+
+    // Event views share one DMO, so each one needs its action filter.
+    for (const table of blockTables) {
+      if (!table.actionFilter) continue;
+      const joinPattern = new RegExp(`(\\bJOIN\\s+${table.dmo}\\s+${table.alias}\\b[\\s\\S]*?\\bON\\b)([\\s\\S]*?)(?=${CLAUSE_END.source}|$)`, 'i');
+      if (joinPattern.test(text)) {
+        text = text.replace(joinPattern, (_m, head: string, condition: string) => {
+          const trailing = condition.match(/\s*$/)?.[0] ?? '';
+          const body = condition.trim();
+          const guarded = topLevelSearch(body, /^OR\b/i, 0, body.length).index === -1 ? condition.trimEnd() : ` (${body})`;
+          return `${head}${guarded}\n    AND ${table.actionFilter}${trailing}`;
+        });
+        continue;
+      }
+      const fromMatch = new RegExp(`\\bFROM\\s+${table.dmo}\\s+${table.alias}\\b`, 'i').exec(text);
+      if (fromMatch) {
+        text = insertWherePredicate(text, fromMatch.index + fromMatch[0].length, table.actionFilter);
+        if (/\b(?:RIGHT|FULL)\s+(?:OUTER\s+)?JOIN\b/i.test(text)) {
+          pushNote(notes, 'check', 'With a RIGHT or FULL JOIN, the action filter in WHERE removes unmatched rows. Rewrite it as a LEFT JOIN.');
+        }
+      }
+    }
+
+    // TOP n → LIMIT n on the same query block.
+    const top = text.match(/^(\s*(?:\uE000\d+\uE000\s*)*SELECT\s+(?:DISTINCT\s+)?)TOP\s*\(?\s*(\d+)\s*\)?\s+(?!PERCENT\b|WITH\s+TIES\b)/i);
+    if (top) {
+      const trailing = text.match(/\s*$/)?.[0] ?? '';
+      text = `${top[1]}${text.slice(top[0].length).trimEnd()}\nLIMIT ${top[2]}${trailing}`;
+    } else if (/\bSELECT\s+(?:DISTINCT\s+)?TOP\b/i.test(text)) {
+      pushNote(notes, 'check', 'This form of TOP has no automatic rewrite. Use ORDER BY with LIMIT.');
+    }
+    return { text, scope };
+  };
+
+  /** Translates a query: its set-operator branches one by one, then the subqueries inside each. */
+  const translateQuery = (query: string, parent?: Scope, isDerivedTable = false): string => {
+    const { flat, subqueries } = extractSubqueries(query);
+    const parts = flat.split(/\b(UNION(?:\s+ALL)?|EXCEPT|INTERSECT)\b/i);
+    return parts
+      .map((part, index) => {
+        if (index % 2 === 1) return `\n${part}\n`;
+        const { text, scope } = translateBlock(part, parent, isDerivedTable);
+        const body = parts.length > 1 && /\nLIMIT \d+\s*$/.test(text)
+          ? `${text.match(/^\s*/)![0]}(${text.trim()})${text.match(/\s*$/)![0]}`
+          : text;
+        return (parts.length > 1 ? body.trim() : body).replace(new RegExp(`${SUB}(\\d+)${SUB}`, 'g'), (_, i) => {
+          const sub = subqueries[Number(i)];
+          return translateQuery(sub.text, scope, sub.isDerivedTable);
+        });
+      })
+      .join('');
+  };
+
+  sql = translateQuery(sql);
+
+  if (tables.length === 0) {
+    return {
+      sql: '-- Paste an MCE query that reads one or more data views (for example _Sent or _Open).',
+      tables,
+      notes,
+      isEmpty: true,
+    };
   }
 
-  // Event views share one DMO, so each one needs its action filter.
-  for (const table of tables) {
-    if (!table.actionFilter) continue;
-    const joinPattern = new RegExp(`(\\bJOIN\\s+${table.dmo}\\s+${table.alias}\\b[\\s\\S]*?\\bON\\b)([\\s\\S]*?)(?=${CLAUSE_END.source}|\\)|$)`, 'i');
-    if (joinPattern.test(sql)) {
-      sql = sql.replace(joinPattern, (_m, head: string, condition: string) => {
-        const trailing = condition.match(/\s*$/)?.[0] ?? '';
-        return `${head}${condition.trimEnd()}\n    AND ${table.actionFilter}${trailing}`;
-      });
-      continue;
-    }
-    const fromMatch = new RegExp(`\\bFROM\\s+${table.dmo}\\s+${table.alias}\\b`, 'i').exec(sql);
-    if (fromMatch) {
-      sql = insertWherePredicate(sql, fromMatch.index + fromMatch[0].length, table.actionFilter);
-    }
-  }
   if (tables.some((table) => table.actionFilter)) {
     pushNote(
       notes,
@@ -747,15 +903,9 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
     pushNote(notes, 'check', "Text joined with + needs || in Data 360 SQL (for example first || ' ' || last).");
   }
 
-  // TOP n → LIMIT n on the outer query.
-  const top = sql.match(/^(\s*(?:[^\S\n]*\uE000\d+\uE000\s*)*SELECT\s+(?:DISTINCT\s+)?)TOP\s*\(?\s*(\d+)\s*\)?\s+/i);
-  if (top) {
-    sql = sql.replace(top[0], top[1]) .trimEnd() + `\nLIMIT ${top[2]}`;
-  }
-
   // Columns written into a data extension have no meaning here.
   if (/\bINTO\b/i.test(sql)) {
-    pushNote(notes, 'check', 'SELECT INTO has no viewTarget in Data 360. Save results as a calculated insight or segment instead.');
+    pushNote(notes, 'check', 'SELECT INTO has no equivalent in Data 360. Save results as a calculated insight or segment instead.');
   }
 
   pushNote(
@@ -767,5 +917,5 @@ export function translateMceSqlToData360(input: string, target: TranslatorTarget
   );
 
   const header = `-- Data 360 SQL for ${TRANSLATOR_TARGET_LABEL[target]}, translated from MCE SQL by DataViews.pro.\n-- Validate object, field and value names in your org before you use it.\n`;
-  return { sql: header + unmask(sql, saved).trim(), tables, notes, isEmpty };
+  return { sql: header + unmask(sql, saved).trim(), tables, notes, isEmpty: false };
 }

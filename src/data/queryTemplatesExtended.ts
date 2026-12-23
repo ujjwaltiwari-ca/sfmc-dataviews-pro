@@ -6,7 +6,8 @@ export const sfmcQueryTemplatesExtended: QueryTemplate[] = [
     category: 'Deliverability',
     title: 'Soft Bounce Monitor (30 Days)',
     description: 'Subscribers with recent soft bounces for deliverability triage before they become held.',
-    sql: `SELECT TOP 200
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
+SELECT TOP 200
   sub.SubscriberKey,
   sub.EmailAddress,
   b.BounceCategory,
@@ -14,7 +15,7 @@ export const sfmcQueryTemplatesExtended: QueryTemplate[] = [
   b.EventDate
 FROM _Subscribers sub
 JOIN _Bounce b ON sub.SubscriberKey = b.SubscriberKey
-WHERE LOWER(b.BounceCategory) = 'soft bounce'
+WHERE b.BounceCategory = 'Soft bounce'
   AND b.EventDate >= DATEADD(day, -30, GETDATE())
 ORDER BY b.EventDate DESC`,
   },
@@ -56,7 +57,7 @@ ORDER BY CTORate_Pct DESC`,
     category: 'List Hygiene',
     title: 'Inactive Subscribers (180 Days)',
     description: 'Active subscribers with sends in 180 days but zero opens — sunset candidates.',
-    sql: `-- Child BU: use Ent._Subscribers instead of _Subscribers
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
 SELECT TOP 1000
   sub.SubscriberKey,
   sub.EmailAddress,
@@ -150,7 +151,8 @@ ORDER BY s.EventDate DESC`,
     title: 'Re-engagement: Opens but No Clicks (60 Days)',
     description:
       'Recent openers (60-day window) who never clicked — short-term re-engagement campaign seed.',
-    sql: `SELECT DISTINCT TOP 1000
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
+SELECT DISTINCT TOP 1000
   sub.SubscriberKey,
   sub.EmailAddress
 FROM _Open o
@@ -193,22 +195,22 @@ ORDER BY ComplaintRate_Pct DESC`,
     id: 'automation-success-rate',
     category: 'Automation',
     title: 'Automation Success Rate (7 Days)',
-    description: 'Completed vs failed automation instances with status share per automation.',
+    description: 'Share of runs by status for each automation. Counts distinct runs, because the view repeats a run for each notification email address.',
     sql: `SELECT TOP 200
   counts.AutomationName,
   counts.AutomationCustomerKey,
   counts.AutomationInstanceStatus,
   counts.InstanceCount,
   CAST(counts.InstanceCount AS FLOAT) * 100.0
-    / SUM(counts.InstanceCount) OVER (PARTITION BY counts.AutomationName) AS StatusPct
+    / SUM(counts.InstanceCount) OVER (PARTITION BY counts.AutomationCustomerKey) AS StatusPct
 FROM (
   SELECT
     AutomationName,
     AutomationCustomerKey,
     AutomationInstanceStatus,
-    COUNT(*) AS InstanceCount
+    COUNT(DISTINCT AutomationInstanceID) AS InstanceCount
   FROM _AutomationInstance
-  WHERE AutomationInstanceStartTime_UTC >= DATEADD(day, -7, GETDATE())
+  WHERE AutomationInstanceStartTime_UTC >= DATEADD(day, -7, GETUTCDATE())
   GROUP BY AutomationName, AutomationCustomerKey, AutomationInstanceStatus
 ) counts
 ORDER BY counts.AutomationName, counts.AutomationInstanceStatus`,
@@ -271,7 +273,8 @@ ORDER BY OptInDate DESC`,
   MAX(Description) AS StatusDescription,
   COUNT(*) AS FailureCount
 FROM _SMSMessageTracking
-WHERE Delivered = 0
+WHERE Outbound = 1
+  AND Undelivered = 1
   AND ActionDateTime >= DATEADD(day, -14, GETDATE())
 GROUP BY SMSStandardStatusCodeId
 ORDER BY FailureCount DESC`,
@@ -280,13 +283,13 @@ ORDER BY FailureCount DESC`,
     id: 'business-unit-unsubscribes-trend',
     category: 'Deliverability',
     title: 'Business Unit Unsubscribes (30 Days)',
-    description: 'BU-level unsubscribe events for compliance and frequency analysis.',
+    description: 'Contacts currently unsubscribed from each business unit who opted out in the last 30 days. Run it in the parent account.',
     sql: `SELECT TOP 200
   BusinessUnitID,
   COUNT(*) AS UnsubscribeCount,
-  MAX(EventDate) AS LatestUnsubscribe
+  MAX(UnsubDateUTC) AS LatestUnsubscribe
 FROM _BusinessUnitUnsubscribes
-WHERE EventDate >= DATEADD(day, -30, GETDATE())
+WHERE UnsubDateUTC >= DATEADD(day, -30, GETUTCDATE())
 GROUP BY BusinessUnitID
 ORDER BY UnsubscribeCount DESC`,
   },
@@ -296,7 +299,8 @@ ORDER BY UnsubscribeCount DESC`,
     title: 'Open but Never Click (90 Days)',
     description:
       'Long-term lurkers (90-day window) with opens but zero clicks — content or CTA friction signal.',
-    sql: `SELECT DISTINCT TOP 1000
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
+SELECT DISTINCT TOP 1000
   sub.SubscriberKey,
   sub.EmailAddress
 FROM _Open o
@@ -315,7 +319,7 @@ ORDER BY sub.SubscriberKey`,
     id: 'sent-with-job-email-name',
     category: 'Campaign',
     title: 'Sent with Job Email Name',
-    description: 'Correct pattern: never select EmailName from _Sent — join _Job on JobID.',
+    description: '_Sent has no EmailName column, so join _Job on JobID to get it.',
     sql: `SELECT TOP 1000
   s.SubscriberKey,
   s.EventDate AS SentDate,
@@ -331,23 +335,24 @@ ORDER BY s.EventDate DESC`,
     id: 'global-unsubscribe-audit',
     category: 'List Hygiene',
     title: 'Global Unsubscribe Audit (30 Days)',
-    description: 'Recent global unsubscribes (All Subscribers list) for friction analysis.',
-    sql: `SELECT TOP 200
-  u.SubscriberKey,
-  u.EventDate AS UnsubscribeDate,
-  u.JobID,
-  u.ListID
-FROM _Unsubscribe u
-WHERE u.ListID = 2
-  AND u.EventDate >= DATEADD(day, -30, GETDATE())
-ORDER BY u.EventDate DESC`,
+    description: 'Subscribers whose All Subscribers status changed to unsubscribed in the last 30 days.',
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
+SELECT TOP 200
+  sub.SubscriberKey,
+  sub.EmailAddress,
+  sub.DateUnsubscribed
+FROM _Subscribers sub
+WHERE sub.Status = 'unsubscribed'
+  AND sub.DateUnsubscribed >= DATEADD(day, -30, GETDATE())
+ORDER BY sub.DateUnsubscribed DESC`,
   },
   {
     id: 'multi-send-fatigue-check',
     category: 'Engagement',
     title: 'Multi-Send Fatigue Check',
     description: 'Subscribers receiving 15+ sends in 14 days — frequency cap audit.',
-    sql: `SELECT TOP 200
+    sql: `/* In a child business unit, use Ent._Subscribers to read all subscribers */
+SELECT TOP 200
   sub.SubscriberKey,
   sub.EmailAddress,
   sendCounts.SendCount

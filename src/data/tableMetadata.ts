@@ -9,30 +9,28 @@ export const TABLE_RETENTION: Readonly<Record<string, string>> = {
   _FTAF: '6 months',
   _SurveyResponse: '6 months',
   _Job: '6 months',
-  _Unsubscribe: 'Indefinite',
-  _Subscribers: 'Indefinite',
-  _ListSubscribers: 'Indefinite',
-  _BusinessUnitUnsubscribes: 'Indefinite',
-  _EnterpriseAttribute: 'Indefinite',
-  _Journey: 'Indefinite',
-  _JourneyActivity: 'Indefinite',
-  _AutomationInstance: '60 days',
-  _AutomationActivityInstance: '60 days',
-  _SMSMessageTracking: '6 months',
-  _SMSSubscriptionLog: '6 months',
-  _UndeliverableSMS: '6 months',
-  _MobileAddress: 'Indefinite',
+  _Unsubscribe: '6 months',
+  _Subscribers: 'Current records',
+  _ListSubscribers: 'Current records',
+  _BusinessUnitUnsubscribes: 'Current records',
+  _EnterpriseAttribute: 'Current records',
+  _AutomationInstance: '6 months',
+  _AutomationActivityInstance: '6 months',
+  _SMSMessageTracking: 'Indefinite',
+  _SMSSubscriptionLog: 'Over 6 months',
+  _MobileAddress: 'Current records',
+  _ReconcilableDispositionView: '7 days',
 };
 
 export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>> = {
   _Sent: [
-    'EmailName is always null — JOIN _Job on JobID to get the email name.',
+    'There is no EmailName column. Join _Job on JobID to get the email name.',
     "Preview and test sends are included — join _Job and filter ISNULL(Category, '') != 'Test Send Emails' for production metrics.",
     'Data is retained for approximately 6 months.',
   ],
   _Open: [
-    'Includes automated image prefetches from email clients. Use IsUnique = 1 to count unique human opens.',
-    'Apple MPP (Mail Privacy Protection) inflates open counts significantly since iOS 15.',
+    'IsUnique = 1 marks the first open for a subscriber on a send. It does not remove opens made by bots or by email apps that load images automatically.',
+    'Apple Mail Privacy Protection loads images for the reader, so it records opens for emails nobody read.',
   ],
   _Click: [
     'Use IsUnique = 1 to count unique clicks per subscriber per send, not total raw clicks.',
@@ -40,7 +38,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
   ],
   _Bounce: [
     'Join to _Sent on all four engagement keys (JobID, ListID, BatchID, SubscriberID) for send-level bounce analysis.',
-    'BounceCategory values include Hard bounce and Soft bounce — filter explicitly for list hygiene.',
+    'BounceCategory has other values besides Hard bounce and Soft bounce, such as Block bounce. Run SELECT DISTINCT to see yours.',
     'IsFalseBounce = 1 means a delivery receipt arrived after a bounce was recorded.',
     'Data is retained for approximately 6 months.',
   ],
@@ -57,7 +55,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
   ],
   _BusinessUnitUnsubscribes: [
     'Snapshot of BU-level unsubscribes — not an event log. No EventDate column.',
-    'Queryable from the parent account only when enterprise BU-unsubscribe mode is enabled.',
+    'Salesforce documents this view for the parent account only. The date column is UnsubDateUTC, in UTC.',
   ],
   _ListSubscribers: [
     'Status reflects current list membership, not status at the time of a historical send.',
@@ -72,7 +70,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
   _AutomationActivityInstance: [
     'JobID is populated only for send-type activities — null for Query, Script, and Import steps.',
     'ActivityType 300 indicates a SQL Query activity; check ActivityInstanceStatusDetails for errors.',
-    'Data is retained for approximately 31 days.',
+    'Keeps 6 months of runs. Times are in UTC, so compare them with GETUTCDATE().',
     'When Pathfinder bridges to _Sent via JobID, verify in Query Studio that the ID matches the email send job — not a separate automation execution ID.',
   ],
   _SMSSubscriptionLog: [
@@ -85,7 +83,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
   ],
   _MobileAddress: [
     'MobileConnect contact view — column names require underscore prefixes (e.g. _MobileNumber).',
-    'Feature is unsupported by Salesforce but the view may still populate in some accounts.',
+    'Salesforce does not document this view, so it can change without notice.',
   ],
   _PushAddress: [
     'MobilePush device registration records — _DeviceID is the join key to _PushTag. Column names start with an underscore, so alias them before writing to a data extension.',
@@ -106,7 +104,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
     'Data is retained for approximately 6 months.',
   ],
   _Coupon: [
-    'Legacy coupon redemption tracking — many accounts have no rows in this view.',
+    'Holds coupon definitions, not redemptions. Many accounts have no rows in this view.',
     'Check row count before building production automations that depend on it.',
   ],
   _SocialNetworkTracking: [
@@ -118,7 +116,7 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
     'May return zero rows if Social Forward was never enabled in the account.',
   ],
   _ReconcilableDispositionView: [
-    'Internal reconciliation view for send disposition — rarely used in practitioner reporting.',
+    'Keeps only 7 days of data, and only exists in accounts set up for transactional reconciliation.',
     'Not a substitute for _Sent or SendLog when building campaign metrics.',
   ],
   _MobileLineAddressContactSubscriptionView: [
@@ -130,18 +128,18 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
     'Use for hygiene when LINE contacts fail to match All Subscribers.',
   ],
   SendLog: [
-    'SendLog is a Data Extension template, not a system Data View — structure must exist in your account.',
-    'Composite key is JobID + ListID + BatchID + SubscriberKey — not SubscriberID.',
-    'IsTestSend flags test/preview rows on SendLog — use this field on SendLog, not _Job.Category on _Sent.',
-    'Preferred for triggered and Journey sends where _Sent lacks journey attribution fields.',
+    'SendLog is a data extension you create from a template, not a system data view. Your copy may have a different name and extra columns.',
+    'These are the template’s default fields. Any others, such as journey name or offer code, are ones your team added.',
+    'SubID holds the subscriber ID. Join it to SubscriberID on the tracking views, along with JobID, ListID and BatchID.',
+    'It only records sends made after it was created. It cannot be backfilled.',
   ],
   _Subscribers: [
     'The Status field reflects current status, not the status at the time of a send.',
-    'Use Ent._Subscribers in a parent BU to query across all child BUs.',
+    'In a child business unit, plain _Subscribers returns only that business unit’s subscribers. Use Ent._Subscribers to read everyone. In the parent account, leave Ent. off.',
   ],
   _Job: [
     'EmailName may differ from what subscribers received if the email was modified after the send.',
-    'TriggeredSendExternalKey is null for standard sends — only populated for triggered sends.',
+    'TriggeredSendCustomerKey is null for standard sends — only populated for triggered sends.',
     'Data is retained for approximately 6 months.',
   ],
   _Journey: [
@@ -149,12 +147,13 @@ export const TABLE_KNOWN_LIMITATIONS: Readonly<Record<string, readonly string[]>
     'Filter on JourneyStatus and VersionID — republished journeys create new version rows.',
   ],
   _AutomationInstance: [
-    'Data is retained for approximately 31 days only.',
+    'Keeps 6 months of runs. Times are in UTC, so compare them with GETUTCDATE().',
+    'A run appears once for each email address that gets its notifications. Count DISTINCT AutomationInstanceID, not rows.',
     'Does not record automations that have never run — only instances of execution.',
   ],
   _EnterpriseAttribute: [
     'Columns are dynamic per tenant. Only the _SubscriberID field is universal — all profile attribute columns vary by account configuration.',
-    'Queryable from the parent BU only — use the Ent. prefix in child BU Query Studio.',
+    'The attributes live in the parent account. Plain _EnterpriseAttribute fails in a child business unit. Ent._EnterpriseAttribute worked when I tested it, although Salesforce documents the view as parent only.',
   ],
   _SMSMessageTracking: [
     'Mobile numbers are stored in the Mobile column without a + prefix — normalize before comparing to external lists.',

@@ -164,6 +164,7 @@ function AppMain() {
     }
   }, []);
   const isFirstPersistRef = useRef(true);
+  const [openedWithTables] = useState(() => selectedTables.size > 0);
 
   const handleBuContextChange = useCallback((mode: BuContextMode) => {
     setBuContext(mode);
@@ -194,7 +195,8 @@ function AppMain() {
     if (!initialSharedSql?.trim()) {
       return;
     }
-    const tables = extractTablesFromSql(initialSharedSql);
+    // The SQL also reads bridge and filter tables, so only guess when no tables were saved.
+    const tables = openedWithTables ? [] : extractTablesFromSql(initialSharedSql);
     if (tables.length > 0) {
       setSelectedTableNames(tables);
     }
@@ -208,6 +210,7 @@ function AppMain() {
   }, [
     activeTemplateId,
     initialSharedSql,
+    openedWithTables,
     setIsSandboxExpanded,
     setSandboxEditorTab,
     setSelectedTableNames,
@@ -572,8 +575,8 @@ function AppMain() {
         />
         {enterpriseBuActive ? (
           <div className="border-b border-amber-200/80 bg-amber-50/90 px-4 py-2 text-center text-xs font-medium text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-100 sm:px-6">
-            Enterprise BU mode — all system data view queries use the Ent. prefix. Queries run
-            against all child BUs.
+            Ent. prefix is on. Run the query in a child business unit to read the parent account’s
+            data. In the parent account, switch back to This BU.
           </div>
         ) : null}
       </div>

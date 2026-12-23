@@ -199,12 +199,18 @@
   <h2>Template join block</h2>
   <p>Reuse this ON clause pattern for _Click and _Bounce when joining back to _Sent. DataViews.pro Pathfinder generates these joins automatically when you select related tracking views.</p>
   
-  <pre><code>FROM _Sent s
+  <pre><code>SELECT TOP 100
+  s.SubscriberKey,
+  s.JobID,
+  o.EventDate AS OpenDate
+FROM _Sent s
 INNER JOIN _Open o
   ON s.JobID = o.JobID
   AND s.ListID = o.ListID
   AND s.BatchID = o.BatchID
-  AND s.SubscriberID = o.SubscriberID</code></pre>
+  AND s.SubscriberID = o.SubscriberID
+WHERE s.EventDate &gt;= DATEADD(day, -7, GETDATE())
+ORDER BY o.EventDate DESC</code></pre>
 </section>
       <div class="actions">
         <a class="btn btn-primary" href="/?t=_Sent,_Open,_Click&amp;sb=1" data-track="open_workspace">Try in workspace</a>
@@ -214,7 +220,7 @@ INNER JOIN _Open o
     </article>
   
     <footer class="disclaimer muted" role="contentinfo">
-    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-12. Field names checked against a live Marketing Cloud account in December 2026. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
+    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-23. On 23 December 2026, Marketing Cloud accepted every column of 30 of the 31 data views, all 28 templates and every guide query in a live account. _ReconcilableDispositionView is not available in that account, so it follows Salesforce documentation only. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
   </footer>
   </div>
 </body>

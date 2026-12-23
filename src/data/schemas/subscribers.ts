@@ -32,7 +32,7 @@ export const subscriberDataViews: DataViewTable[] = [
   {
     name: '_EnterpriseAttribute',
     description:
-      'Enterprise 2.0 profile attributes from Email Studio. Parent BU only (Ent. prefix). Dynamic profile columns are added when attributes are created; only _SubscriberID is fixed.',
+      'Enterprise 2.0 profile attributes from Email Studio. Stored in the parent account. Dynamic profile columns are added when attributes are created; only _SubscriberID is fixed.',
     category: 'Subscribers',
     fields: [
       field('_SubscriberID', 'Number', 'Subscriber ID; underscore prefix is required in queries.', {

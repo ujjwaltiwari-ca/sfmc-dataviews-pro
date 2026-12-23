@@ -6,7 +6,7 @@ Live at [dataviews.pro](https://dataviews.pro).
 
 ## What it does
 
-- Browse **33 system Data Views** with field types, descriptions, join metadata, retention badges, and **known limitations** (⚠ on each card)
+- Browse **31 system Data Views** with field types, descriptions, join metadata, retention badges, and **known limitations** (⚠ on each card)
 - **Search** across tables and fields (`field:JobID` syntax); hover relations to cross-highlight FK paths
 - **Select cards** on the canvas and generate SQL with **BFS auto-join** pathfinding (Pathfinder)
 - **SQL Sandbox** with safe-by-default utilities (30-day lookback, exclude test sends, unique events), subscriber filters, and Enterprise BU mode (`Ent.` prefix)

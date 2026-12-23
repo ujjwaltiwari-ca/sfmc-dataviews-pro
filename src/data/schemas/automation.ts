@@ -5,7 +5,7 @@ export const automationDataViews: DataViewTable[] = [
   {
     name: '_AutomationInstance',
     description:
-      'Automation Studio run history (1–31 days, real-time, UTC timestamps). One row per automation execution.',
+      'Automation Studio run history (6 months, UTC timestamps). A run repeats for each email address that gets its notifications, so count distinct AutomationInstanceID.',
     category: 'Automation',
     fields: [
       field('MemberID', 'Number', 'Business Unit MID.'),
@@ -54,7 +54,7 @@ export const automationDataViews: DataViewTable[] = [
   {
     name: '_AutomationActivityInstance',
     description:
-      'Per-activity execution within an automation run (1–31 days, UTC). Join JobID to _Job for send activities.',
+      'Per-activity execution within an automation run (6 months, UTC). Join JobID to _Job for send activities.',
     category: 'Automation',
     fields: [
       field('MemberID', 'Number', 'Business Unit MID.'),

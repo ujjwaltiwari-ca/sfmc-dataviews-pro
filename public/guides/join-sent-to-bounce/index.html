@@ -212,7 +212,7 @@ WHERE b.BounceCategory = 'Hard bounce'
 <section>
   <h2>Deliverability checklist</h2>
   
-  <ul><li>Separate hard vs. soft bounces — hard bounces often trigger auto-unsubscribe.</li><li>Cross-check _Subscribers.Status after hard bounces to confirm list hygiene.</li><li>In child BUs, profile attributes may require Ent._Subscribers.</li></ul>
+  <ul><li>Separate hard and soft bounces. A bounce changes the subscriber’s status to bounced or held. It does not unsubscribe them.</li><li>Check _Subscribers.Status to see who is bounced or held after repeated bounces.</li><li>In a child business unit, read status from Ent._Subscribers.</li></ul>
   
 </section>
       <div class="actions">
@@ -223,7 +223,7 @@ WHERE b.BounceCategory = 'Hard bounce'
     </article>
   
     <footer class="disclaimer muted" role="contentinfo">
-    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-12. Field names checked against a live Marketing Cloud account in December 2026. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
+    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-23. On 23 December 2026, Marketing Cloud accepted every column of 30 of the 31 data views, all 28 templates and every guide query in a live account. _ReconcilableDispositionView is not available in that account, so it follows Salesforce documentation only. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
   </footer>
   </div>
 </body>

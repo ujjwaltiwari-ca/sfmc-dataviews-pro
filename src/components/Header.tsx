@@ -70,7 +70,7 @@ const GUIDE_WORKFLOW = [
   {
     title: 'Select tables for SQL',
     icon: CheckSquare,
-    body: 'When selections do not share direct keys, Pathfinder injects bridge tables automatically in the JOIN section — your checkboxes stay limited to what you chose.',
+    body: 'When your tables do not share a key, Pathfinder adds up to two bridge tables. If there is no sensible join, it says so instead of guessing.',
   },
 ] as const;
 
@@ -88,12 +88,12 @@ const PRO_TIPS = [
   {
     icon: AlertTriangle,
     title: 'Known limitations',
-    body: 'Click ⚠ on any card header for practitioner warnings — e.g. _Sent.EmailName is null (join _Job), Apple MPP inflates _Open, or Ent._Subscribers for child BU scope.',
+    body: 'Click ⚠ on any card header for practitioner warnings — e.g. _Sent has no EmailName (join _Job), Apple MPP inflates _Open, or Ent._Subscribers for child BU scope.',
   },
   {
     icon: Lock,
-    title: 'Enterprise BU mode',
-    body: 'Toggle Enterprise BU in the command toolbar (core segment) to prefix system data views with Ent. — required for parent-account queries that span child business units.',
+    title: 'Reading parent data with Ent.',
+    body: 'Working in a child business unit? Choose Parent (Ent.) in the toolbar to add the Ent. prefix, so the query reads the parent account’s data. In the parent account, leave it on This BU.',
   },
 ] as const;
 

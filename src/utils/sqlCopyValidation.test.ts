@@ -18,13 +18,13 @@ describe('sqlHasOrderByWithoutTop', () => {
 });
 
 describe('assessSqlCopyReadiness', () => {
-  it('warns when ORDER BY lacks SELECT TOP', () => {
+  it('fails when ORDER BY lacks SELECT TOP', () => {
     const items = assessSqlCopyReadiness({
       sql: 'SELECT JobID FROM _Sent ORDER BY EventDate DESC',
       selectedTableNames: ['_Sent'],
       preferences: { limitPast30Days: true, excludeTestSends: true },
       disconnectedTables: [],
     });
-    expect(items.find((item) => item.id === 'order-by-top')?.status).toBe('warn');
+    expect(items.find((item) => item.id === 'order-by-top')?.status).toBe('fail');
   });
 });

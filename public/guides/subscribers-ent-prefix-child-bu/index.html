@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>_Subscribers vs Ent._Subscribers in Child Business Units | DataViews.pro</title>
+  <title>_Subscribers vs Ent._Subscribers in a Child BU | DataViews.pro</title>
   <meta name="description" content="When to query _Subscribers versus Ent._Subscribers in Salesforce Marketing Cloud child business unit SQL." />
   <link rel="canonical" href="https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/" />
   <link rel="stylesheet" href="/fonts/plus-jakarta-sans.css" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/" />
-  <meta property="og:title" content="_Subscribers vs Ent._Subscribers in Child Business Units | DataViews.pro" />
+  <meta property="og:title" content="_Subscribers vs Ent._Subscribers in a Child BU | DataViews.pro" />
   <meta property="og:description" content="When to query _Subscribers versus Ent._Subscribers in Salesforce Marketing Cloud child business unit SQL." />
   <meta property="og:image" content="https://dataviews.pro/og-preview.png" />
   <meta property="og:image:alt" content="DataViews.pro — SFMC schema canvas with SQL workspace, BFS join paths, and interactive Data View cards" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/" />
-  <meta name="twitter:title" content="_Subscribers vs Ent._Subscribers in Child Business Units | DataViews.pro" />
+  <meta name="twitter:title" content="_Subscribers vs Ent._Subscribers in a Child BU | DataViews.pro" />
   <meta name="twitter:description" content="When to query _Subscribers versus Ent._Subscribers in Salesforce Marketing Cloud child business unit SQL." />
   <meta name="twitter:image" content="https://dataviews.pro/og-preview.png" />
   <meta name="twitter:image:alt" content="DataViews.pro — SFMC schema canvas with SQL workspace, BFS join paths, and interactive Data View cards" />
@@ -169,23 +169,23 @@
   ul.index-list { columns: 2; gap: 2rem; padding-left: 1.1rem; margin: 0; }
   @media (max-width: 640px) { ul.index-list { columns: 1; } }
   ul.index-list li { margin-bottom: 0.35rem; break-inside: avoid; }</style>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"_Subscribers vs Ent._Subscribers in Child Business Units","description":"When to query _Subscribers versus Ent._Subscribers in Salesforce Marketing Cloud child business unit SQL.","url":"https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/","author":{"@type":"Person","name":"Ujjwal Tiwari"},"publisher":{"@type":"Organization","name":"DataViews.pro"},"isPartOf":{"@type":"WebSite","name":"DataViews.pro","url":"https://dataviews.pro"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DataViews.pro","item":"https://dataviews.pro/"},{"@type":"ListItem","position":2,"name":"SQL Guides","item":"https://dataviews.pro/guides/"},{"@type":"ListItem","position":3,"name":"_Subscribers vs Ent._Subscribers in Child Business Units","item":"https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/"}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"_Subscribers vs Ent._Subscribers in a Child BU","description":"When to query _Subscribers versus Ent._Subscribers in Salesforce Marketing Cloud child business unit SQL.","url":"https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/","author":{"@type":"Person","name":"Ujjwal Tiwari"},"publisher":{"@type":"Organization","name":"DataViews.pro"},"isPartOf":{"@type":"WebSite","name":"DataViews.pro","url":"https://dataviews.pro"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DataViews.pro","item":"https://dataviews.pro/"},{"@type":"ListItem","position":2,"name":"SQL Guides","item":"https://dataviews.pro/guides/"},{"@type":"ListItem","position":3,"name":"_Subscribers vs Ent._Subscribers in a Child BU","item":"https://dataviews.pro/guides/subscribers-ent-prefix-child-bu/"}]}]}</script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-SBP695LGQ5"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-SBP695LGQ5');
   document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[data-track]');if(a){gtag('event',a.getAttribute('data-track'),{link_url:a.getAttribute('href'),page_path:location.pathname});}});</script>
 </head>
 <body>
   <div class="wrap">
-    <nav class="top" aria-label="Breadcrumb"><a href="/">DataViews.pro</a> → <a href="/guides/">SQL Guides</a> → _Subscribers vs Ent._Subscribers in Child Business Units</nav>
+    <nav class="top" aria-label="Breadcrumb"><a href="/">DataViews.pro</a> → <a href="/guides/">SQL Guides</a> → _Subscribers vs Ent._Subscribers in a Child BU</nav>
     
     <article class="card">
       <span class="badge">Subscribers</span>
-      <h1>_Subscribers vs Ent._Subscribers in Child Business Units</h1>
+      <h1>_Subscribers vs Ent._Subscribers in a Child BU</h1>
       <p class="meta muted">4 min read · SFMC SQL practitioner guide</p>
       <section>
   <h2>Enterprise subscriber scope</h2>
-  <p>_Subscribers reflects the All Subscribers list at the enterprise level. In a child business unit, profile sends and automations often need Ent._Subscribers (enterprise prefix) to resolve subscriber attributes visible from the parent context.</p>
-<p>If your query runs in a child BU and returns unexpected subscriber counts, check whether Ent. prefix is required.</p>
+  <p>The All Subscribers list lives in the parent account. In a child business unit, plain _Subscribers returns only the subscribers stored in that business unit, so counts can look too low without any error.</p>
+<p>The Ent. prefix tells a query in a child business unit to read the parent account. Ent._Subscribers returns everyone on All Subscribers. In the parent account, leave the prefix off.</p>
   
   
 </section>
@@ -193,7 +193,7 @@
   <h2>Child BU hygiene query</h2>
   
   
-  <pre><code>-- Run in child BU Query Studio
+  <pre><code>/* Run in a child business unit */
 SELECT TOP 100
   sub.SubscriberKey,
   sub.EmailAddress,
@@ -217,7 +217,7 @@ WHERE sub.Status = 'active'
     </article>
   
     <footer class="disclaimer muted" role="contentinfo">
-    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-12. Field names checked against a live Marketing Cloud account in December 2026. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
+    <p><strong>Schema accuracy:</strong> Reference last reviewed 2026-12-23. On 23 December 2026, Marketing Cloud accepted every column of 30 of the 31 data views, all 28 templates and every guide query in a live account. _ReconcilableDispositionView is not available in that account, so it follows Salesforce documentation only. Field definitions are curated from official Salesforce documentation and established practitioner sources. SFMC behavior varies by business unit, stack, and release — always validate in your tenant before production use.</p>
   </footer>
   </div>
 </body>
