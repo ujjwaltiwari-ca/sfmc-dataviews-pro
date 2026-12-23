@@ -89,7 +89,7 @@ WHERE sub.Status = 'active'
   ls.SubscriberID,
   ls.SubscriberKey,
   ls.Status,
-  ls.DateJoined,
+  ls.CreatedDate,
   ls.DateUnsubscribed
 FROM _ListSubscribers ls
 WHERE ls.Status = 'unsubscribed'

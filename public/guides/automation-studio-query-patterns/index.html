@@ -4,19 +4,19 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Automation Studio Query Activity Patterns | DataViews.pro</title>
-  <meta name="description" content="SQL patterns for _AutomationInstance, _AutomationActivityInstance, and _AutomationTaskInstance — monitoring automations with SFMC Data Views." />
+  <meta name="description" content="SQL patterns for _AutomationInstance and _AutomationActivityInstance: find failed automations, the activity that failed, and its error message." />
   <link rel="canonical" href="https://dataviews.pro/guides/automation-studio-query-patterns/" />
   <link rel="stylesheet" href="/fonts/plus-jakarta-sans.css" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://dataviews.pro/guides/automation-studio-query-patterns/" />
   <meta property="og:title" content="Automation Studio Query Activity Patterns | DataViews.pro" />
-  <meta property="og:description" content="SQL patterns for _AutomationInstance, _AutomationActivityInstance, and _AutomationTaskInstance — monitoring automations with SFMC Data Views." />
+  <meta property="og:description" content="SQL patterns for _AutomationInstance and _AutomationActivityInstance: find failed automations, the activity that failed, and its error message." />
   <meta property="og:image" content="https://dataviews.pro/og-preview.png" />
   <meta property="og:image:alt" content="DataViews.pro — SFMC schema canvas with SQL workspace, BFS join paths, and interactive Data View cards" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content="https://dataviews.pro/guides/automation-studio-query-patterns/" />
   <meta name="twitter:title" content="Automation Studio Query Activity Patterns | DataViews.pro" />
-  <meta name="twitter:description" content="SQL patterns for _AutomationInstance, _AutomationActivityInstance, and _AutomationTaskInstance — monitoring automations with SFMC Data Views." />
+  <meta name="twitter:description" content="SQL patterns for _AutomationInstance and _AutomationActivityInstance: find failed automations, the activity that failed, and its error message." />
   <meta name="twitter:image" content="https://dataviews.pro/og-preview.png" />
   <meta name="twitter:image:alt" content="DataViews.pro — SFMC schema canvas with SQL workspace, BFS join paths, and interactive Data View cards" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -169,7 +169,7 @@
   ul.index-list { columns: 2; gap: 2rem; padding-left: 1.1rem; margin: 0; }
   @media (max-width: 640px) { ul.index-list { columns: 1; } }
   ul.index-list li { margin-bottom: 0.35rem; break-inside: avoid; }</style>
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Automation Studio Query Activity Patterns","description":"SQL patterns for _AutomationInstance, _AutomationActivityInstance, and _AutomationTaskInstance — monitoring automations with SFMC Data Views.","url":"https://dataviews.pro/guides/automation-studio-query-patterns/","author":{"@type":"Person","name":"Ujjwal Tiwari"},"publisher":{"@type":"Organization","name":"DataViews.pro"},"isPartOf":{"@type":"WebSite","name":"DataViews.pro","url":"https://dataviews.pro"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DataViews.pro","item":"https://dataviews.pro/"},{"@type":"ListItem","position":2,"name":"SQL Guides","item":"https://dataviews.pro/guides/"},{"@type":"ListItem","position":3,"name":"Automation Studio Query Activity Patterns","item":"https://dataviews.pro/guides/automation-studio-query-patterns/"}]}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"Automation Studio Query Activity Patterns","description":"SQL patterns for _AutomationInstance and _AutomationActivityInstance: find failed automations, the activity that failed, and its error message.","url":"https://dataviews.pro/guides/automation-studio-query-patterns/","author":{"@type":"Person","name":"Ujjwal Tiwari"},"publisher":{"@type":"Organization","name":"DataViews.pro"},"isPartOf":{"@type":"WebSite","name":"DataViews.pro","url":"https://dataviews.pro"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"DataViews.pro","item":"https://dataviews.pro/"},{"@type":"ListItem","position":2,"name":"SQL Guides","item":"https://dataviews.pro/guides/"},{"@type":"ListItem","position":3,"name":"Automation Studio Query Activity Patterns","item":"https://dataviews.pro/guides/automation-studio-query-patterns/"}]}]}</script>
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-SBP695LGQ5"></script>
   <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-SBP695LGQ5');
   document.addEventListener('click',function(e){var a=e.target&&e.target.closest&&e.target.closest('a[data-track]');if(a){gtag('event',a.getAttribute('data-track'),{link_url:a.getAttribute('href'),page_path:location.pathname});}});</script>
@@ -184,7 +184,7 @@
       <p class="meta muted">6 min read · SFMC SQL practitioner guide</p>
       <section>
   <h2>Automation audit hierarchy</h2>
-  <p>_AutomationInstance tracks each automation run. _AutomationActivityInstance drills into individual activities (Query, Script, Email). _AutomationTaskInstance covers task-level detail within an activity.</p>
+  <p>_AutomationInstance tracks each automation run. _AutomationActivityInstance drills into the individual activities in that run (Query, Script, Email).</p>
 <p>Use these views to diagnose failed query activities, long-running automations, and SLA breaches.</p>
   
   
@@ -195,21 +195,22 @@
   
   <pre><code>SELECT TOP 100
   ai.AutomationName,
-  ai.StartTime,
-  ai.Status,
+  ai.AutomationInstanceStartTime_UTC,
+  ai.AutomationInstanceStatus,
   aai.ActivityName,
-  aai.Status AS ActivityStatus
+  aai.ActivityInstanceStep,
+  aai.ActivityInstanceStatusDetails
 FROM _AutomationInstance ai
 INNER JOIN _AutomationActivityInstance aai
-  ON ai.MemberID = aai.MemberID
-WHERE ai.StartTime &gt;= DATEADD(day, -7, GETDATE())
-  AND (ai.Status &lt;&gt; 'Complete' OR aai.Status &lt;&gt; 'Complete')
-ORDER BY ai.StartTime DESC</code></pre>
+  ON ai.AutomationInstanceID = aai.AutomationInstanceID
+WHERE ai.AutomationInstanceStartTime_UTC &gt;= DATEADD(day, -7, GETUTCDATE())
+  AND aai.ActivityInstanceStatus = 'Error'
+ORDER BY ai.AutomationInstanceStartTime_UTC DESC</code></pre>
 </section>
 <section>
   <h2>Practitioner tips</h2>
   
-  <ul><li>Filter StartTime early — automation instance tables grow with every scheduled run.</li><li>Pair with _Sent or DE row counts to validate query activity output volume.</li><li>MemberID links instances within the same automation execution.</li></ul>
+  <ul><li>Filter AutomationInstanceStartTime_UTC early: these views grow with every run. The times are in UTC, unlike most data views.</li><li>Pair with _Sent or DE row counts to validate query activity output volume.</li><li>Join on AutomationInstanceID, which identifies one run. MemberID is only the business unit ID, so joining on it matches every run to every activity.</li></ul>
   
 </section>
       <div class="actions">

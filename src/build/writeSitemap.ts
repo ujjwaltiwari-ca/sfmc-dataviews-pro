@@ -13,12 +13,11 @@ export type SitemapEntry = {
 };
 
 export function writeSitemap(entries: SitemapEntry[]): void {
-  const today = new Date().toISOString().slice(0, 10);
+  // No <lastmod>: a build-time date would claim every page changed on each deploy.
   const body = entries
     .map(
       (entry) => `  <url>
     <loc>${entry.loc}</loc>
-    <lastmod>${today}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>${entry.priority}</priority>
   </url>`,

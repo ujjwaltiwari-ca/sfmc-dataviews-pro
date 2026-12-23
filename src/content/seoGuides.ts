@@ -488,7 +488,7 @@ GROUP BY s.JobID`,
     slug: 'automation-studio-query-patterns',
     title: 'Automation Studio Query Activity Patterns',
     metaDescription:
-      'SQL patterns for _AutomationInstance, _AutomationActivityInstance, and _AutomationTaskInstance — monitoring automations with SFMC Data Views.',
+      'SQL patterns for _AutomationInstance and _AutomationActivityInstance: find failed automations, the activity that failed, and its error message.',
     category: 'Automation',
     readMinutes: 6,
     relatedViews: [
@@ -500,7 +500,7 @@ GROUP BY s.JobID`,
       {
         heading: 'Automation audit hierarchy',
         paragraphs: [
-          '_AutomationInstance tracks each automation run. _AutomationActivityInstance drills into individual activities (Query, Script, Email). _AutomationTaskInstance covers task-level detail within an activity.',
+          '_AutomationInstance tracks each automation run. _AutomationActivityInstance drills into the individual activities in that run (Query, Script, Email).',
           'Use these views to diagnose failed query activities, long-running automations, and SLA breaches.',
         ],
       },
@@ -508,23 +508,24 @@ GROUP BY s.JobID`,
         heading: 'Recent automation failures',
         sql: `SELECT TOP 100
   ai.AutomationName,
-  ai.StartTime,
-  ai.Status,
+  ai.AutomationInstanceStartTime_UTC,
+  ai.AutomationInstanceStatus,
   aai.ActivityName,
-  aai.Status AS ActivityStatus
+  aai.ActivityInstanceStep,
+  aai.ActivityInstanceStatusDetails
 FROM _AutomationInstance ai
 INNER JOIN _AutomationActivityInstance aai
-  ON ai.MemberID = aai.MemberID
-WHERE ai.StartTime >= DATEADD(day, -7, GETDATE())
-  AND (ai.Status <> 'Complete' OR aai.Status <> 'Complete')
-ORDER BY ai.StartTime DESC`,
+  ON ai.AutomationInstanceID = aai.AutomationInstanceID
+WHERE ai.AutomationInstanceStartTime_UTC >= DATEADD(day, -7, GETUTCDATE())
+  AND aai.ActivityInstanceStatus = 'Error'
+ORDER BY ai.AutomationInstanceStartTime_UTC DESC`,
       },
       {
         heading: 'Practitioner tips',
         bullets: [
-          'Filter StartTime early — automation instance tables grow with every scheduled run.',
+          'Filter AutomationInstanceStartTime_UTC early: these views grow with every run. The times are in UTC, unlike most data views.',
           'Pair with _Sent or DE row counts to validate query activity output volume.',
-          'MemberID links instances within the same automation execution.',
+          'Join on AutomationInstanceID, which identifies one run. MemberID is only the business unit ID, so joining on it matches every run to every activity.',
         ],
       },
     ],
@@ -539,9 +540,8 @@ ORDER BY ai.StartTime DESC`,
     relatedViews: [
       { slug: 'listsubscribers', name: '_ListSubscribers' },
       { slug: 'subscribers', name: '_Subscribers' },
-      { slug: 'list', name: '_List' },
     ],
-    workspaceDeepLink: '/?t=_ListSubscribers,_Subscribers,_List&sb=1',
+    workspaceDeepLink: '/?t=_ListSubscribers,_Subscribers&sb=1',
     sections: [
       {
         heading: 'List vs. global subscriber status',
@@ -553,17 +553,16 @@ ORDER BY ai.StartTime DESC`,
       {
         heading: 'Active members on a list',
         sql: `SELECT
-  l.ListName,
+  ls.ListName,
   ls.SubscriberKey,
   ls.Status AS ListStatus,
   sub.Status AS GlobalStatus,
-  ls.DateJoined
+  ls.CreatedDate
 FROM _ListSubscribers ls
-INNER JOIN _List l ON ls.ListID = l.ID
 INNER JOIN _Subscribers sub ON ls.SubscriberID = sub.SubscriberID
 WHERE ls.Status = 'active'
   AND sub.Status = 'active'
-  AND ls.DateJoined >= DATEADD(day, -30, GETDATE())`,
+  AND ls.CreatedDate >= DATEADD(day, -30, GETDATE())`,
       },
       {
         heading: 'Hygiene use cases',

@@ -194,17 +194,16 @@
   
   
   <pre><code>SELECT
-  l.ListName,
+  ls.ListName,
   ls.SubscriberKey,
   ls.Status AS ListStatus,
   sub.Status AS GlobalStatus,
-  ls.DateJoined
+  ls.CreatedDate
 FROM _ListSubscribers ls
-INNER JOIN _List l ON ls.ListID = l.ID
 INNER JOIN _Subscribers sub ON ls.SubscriberID = sub.SubscriberID
 WHERE ls.Status = 'active'
   AND sub.Status = 'active'
-  AND ls.DateJoined &gt;= DATEADD(day, -30, GETDATE())</code></pre>
+  AND ls.CreatedDate &gt;= DATEADD(day, -30, GETDATE())</code></pre>
 </section>
 <section>
   <h2>Hygiene use cases</h2>
@@ -213,7 +212,7 @@ WHERE ls.Status = 'active'
   
 </section>
       <div class="actions">
-        <a class="btn btn-primary" href="/?t=_ListSubscribers,_Subscribers,_List&amp;sb=1" data-track="open_workspace">Try in workspace</a>
+        <a class="btn btn-primary" href="/?t=_ListSubscribers,_Subscribers&amp;sb=1" data-track="open_workspace">Try in workspace</a>
         <a class="btn btn-secondary" href="/guides/">All guides</a>
       </div>
       <p class="muted" style="margin-top:1rem">Related reference: <a href="/views/listsubscribers/"><code>_ListSubscribers</code></a> · <a href="/views/subscribers/"><code>_Subscribers</code></a></p>
